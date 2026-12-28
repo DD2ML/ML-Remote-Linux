@@ -417,3 +417,7 @@ details summary { cursor: pointer; margin: 4px 0; }
 /* Radio ein/aus */
 .trxbtn { font-weight: 700; } .trxbtn.on { background: #1a7f37; border-color: #2ea043; color: #fff; } .trxbtn.off { background: #b42318; border-color: #d1382c; color: #fff; } .trxbtn:disabled { opacity: .65; }
 .trxbtn.noctl { background: var(--bg3); border-color: transparent; color: var(--mut); text-decoration: line-through; }
+
+/* Equalizer */
+.eq summary { cursor: pointer; } .eq summary b { color: var(--mut); font-weight: 400; } .eq > * { margin-bottom: 6px; } .eq label { display: flex; align-items: center; gap: 6px; }
+.eqrow { flex-wrap: nowrap; } .eqrow span:first-child { width: 56px; } .eqrow input { flex: 1; min-width: 60px; } .eqrow span:last-child { width: 52px; text-align: right; }

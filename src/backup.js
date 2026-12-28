@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { DATA_DIR, freeze } = require('./config');
 
-const TOP = ['config.json', 'users.json', 'layouts.json', 'ptt.json', 'knobs.json', 'sidetone.json', 'rtty.json', 'rade.json', 'freedvreporter.json', 'waterfall.json', 'audiolevels.json', 'flexversion.json', 'state.json', 'selection.json', 'flexclients.json', 'flexstate.json', 'log.json', 'log-migriert.json', 'txlog.jsonl'];
+const TOP = ['config.json', 'users.json', 'layouts.json', 'ptt.json', 'knobs.json', 'sidetone.json', 'rtty.json', 'rade.json', 'freedvreporter.json', 'waterfall.json', 'audiolevels.json', 'eq.json', 'flexversion.json', 'state.json', 'selection.json', 'flexclients.json', 'flexstate.json', 'log.json', 'log-migriert.json', 'txlog.jsonl'];
 // Aus Wavelog abgeholte QSOs (*.wavelog.json) bleiben draußen, sie werden neu geholt
 const allowed = (n) => TOP.includes(n) || (/^logs\/[^\/\\:*?"<>|]+\.json$/.test(n) && !/\.wavelog\.json$/.test(n)) || /^voice\/[a-z0-9_.@-]+\.json$/.test(n);
 

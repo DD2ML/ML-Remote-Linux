@@ -71,6 +71,8 @@ Unter Admin → Netzwerk die IP des Caddy-Pis bei „Vertraute Reverse-Proxys“
 
 Senden darf, wer beim Benutzer das Senderecht hat und die Kontrolle über das Radio besitzt. PTT fällt ab beim Loslassen, bei Verbindungsverlust, bei fehlendem Heartbeat, nach der maximalen Sendedauer und bei STOP TX. Außerhalb der freigegebenen Sendebereiche (Admin → Station & Senden) wird nicht gesendet.
 
+**Equalizer:** Im Reiter „Senden“ unter dem Mikrofon lassen sich fünf Bänder der gesendeten Sprache um bis zu 12 dB anheben oder absenken. Die Werte gelten je Benutzer und Radio und auch für den Sprachspeicher. FT8, RTTY, RADE und der Prüfton bleiben unverändert. Die Begrenzung kommt nach dem Equalizer, das Radio wird also nicht übersteuert. Den Equalizer im Radio ausschalten, sonst wirken beide.
+
 **Radio ein- und ausschalten (FT-710, FT-2000, IC-7300):** Neben der Radioauswahl steht der Knopf **TRX an** (grün) oder **TRX aus** (rot). Schalten kann, wer die Kontrolle über das Radio hat (sonst ist der Knopf grau und durchgestrichen), nicht während des Sendens. Das Radio muss dafür am Strom hängen. Verschwindet beim Ausschalten auch der USB-Anschluss des Radios, geht das Einschalten nur am Gerät.
 Tastatur: Leertaste = PTT · F1–F12 = CW-Makros · Esc = Stopp · Mausrad = abstimmen · Strg+Mausrad = Zoom
 

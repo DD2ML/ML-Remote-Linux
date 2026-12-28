@@ -190,6 +190,11 @@
             <div class="row"><button id="tuneBtn" class="btn hidden">TUNE</button><button id="stopTx" class="btn danger grow" data-i18n="stopTx">STOP TX</button></div>
             <div class="row small microw"><span data-i18n="micGain">Mikrofon</span><input type="range" id="micSl" min="-20" max="40" step="1" value="0"><label data-i18n-title="micAutoHint"><input type="checkbox" id="micAuto"> Auto</label></div>
             <div class="row small microw" data-i18n-title="micBoostHint"><span data-i18n="micBoost">Sprachverstärkung</span><input type="range" id="micBoost" min="0" max="20" step="1" value="10" disabled><span id="micBoostV" class="muted"></span></div>
+            <details id="eqBox" class="eq small keep"><summary><span data-i18n="eq">Equalizer</span> <b id="eqSt"></b></summary>
+              <div class="row"><label><input type="checkbox" id="eqOn"> <span data-i18n="eqOn">Ein</span></label><span class="grow"></span><button type="button" class="btn small" id="eqReset" data-i18n="eqReset">Zurücksetzen</button></div>
+              <div id="eqBands"></div>
+              <div class="muted" data-i18n="eqHint"></div>
+            </details>
             <div class="micbar" data-i18n-title="micMark"><i id="micLvl"></i><b></b></div>
             <div class="row"><button class="btn small keep" id="micTest" data-i18n="micTest">Mikrofon testen</button></div>
             <div id="micInfo" class="micinfo"></div>

@@ -2,6 +2,13 @@
 
 Jede Version nennt getrennt, was nur Linux betrifft und welcher Stand der Windows-Version enthalten ist.
 
+## 1.0.3
+
+**Nur Linux, alle Radios:**
+- Equalizer für die gesendete Sprache im Reiter „Senden“: fünf Bänder (100, 300, 800, 1600 und 2700 Hz) mit je −12 bis +12 dB, gespeichert je Benutzer und Radio. Er wirkt auch auf den Sprachspeicher, nicht auf FT8, RTTY, RADE und den Prüfton.
+
+**Übernommen aus Windows:** unverändert Stand 1.9.49.
+
 ## 1.0.2
 
 **Nur Linux, alle Radios:**

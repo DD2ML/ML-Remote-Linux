@@ -1,4 +1,4 @@
-# ML-Remote Linux 1.0.2
+# ML-Remote Linux 1.0.3
 
 Gateway für Raspberry Pi OS ab Version 13 „trixie“ (64 Bit, auch Lite). Basis ist die Windows-Version 1.9.49. Linux hat eine eigene Versionsnummer.
 

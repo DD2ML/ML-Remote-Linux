@@ -367,7 +367,7 @@ class Station {
     if (rig) {
       rig.userJoined(c.user.name);
       this.send(c, { t: 'radio', full: rig.state() });
-      this.send(c, rig.ftx.status()); this.send(c, rig.rtty.status()); this.send(c, rig.rade.status());
+      this.send(c, rig.eqMsg(c.user.name)); this.send(c, rig.ftx.status()); this.send(c, rig.rtty.status()); this.send(c, rig.rade.status());
       if (rig.ampState) this.send(c, { t: 'amp', amp: rig.ampState });
       else this.send(c, { t: 'amp', amp: null });
       this.send(c, { t: 'antlock', lock: rig.antView() });

@@ -67,7 +67,7 @@ class Player {
     clearInterval(this.iv); this.iv = setInterval(() => {
       if (this.cur !== c || !rig.tx || rig.tx.play !== c) { clearInterval(this.iv); return; }
       rig.tx.lastBeat = Date.now(); const played = Number(process.hrtime.bigint() - t0) / 1e9 * RATE, want = Math.min(len, Math.round(played + LEAD * RATE));
-      if (want > sent) { const b = new Float32Array(want - sent); for (let k = 0; k < b.length; k++) { const p = sent + k - lead; if (p >= 0 && p < c.pcm.length) b[k] = c.pcm[p] * c.gain; } sent = want; rig.radio.txAudio(rig.voiceOut(b)); }
+      if (want > sent) { const b = new Float32Array(want - sent); for (let k = 0; k < b.length; k++) { const p = sent + k - lead; if (p >= 0 && p < c.pcm.length) b[k] = c.pcm[p] * c.gain; } sent = want; rig.radio.txAudio(rig.speechOut(b, c.user)); }
       if (played < len) return;
       clearInterval(this.iv); if (rig.radio.txFlush) rig.radio.txFlush();
       if (c.loop) { c.until = Date.now() + c.pause * 1000; this.iv = setInterval(() => this.waitTick(c), 100); } else this.cur = null;

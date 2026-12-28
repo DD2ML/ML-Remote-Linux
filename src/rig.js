@@ -6,6 +6,7 @@ const cfgMod = require('./config');
 const auth = require('./auth');
 const { Encoder, decode } = require('../public/adpcm');
 const { Limiter, Agc } = require('../public/level');
+const eq = require('./eq');
 const RX_RATE = 12000;
 const voice = require('./voice');
 const { Ftx } = require('./ftx');
@@ -300,6 +301,19 @@ class Rig {
     const now = Date.now(); if (now - (this.vlimAt || 0) > 250) l.reset(); this.vlimAt = now;   // neuer Durchgang: kein Rest vom vorigen
     return l.process(f);
   }
+  // ---------- Equalizer für gesendete Sprache (Browser und Sprachspeicher), je Benutzer und Radio in eq.json ----------
+  eqAll() { return this.st.eqs || (this.st.eqs = cfgMod.readJson('eq.json', {})); }
+  eqOf(user) { return eq.clean(this.eqAll()[user + '|' + this.id]); }
+  eqMsg(user) { return { t: 'eq', radio: this.id, bands: eq.BANDS, max: eq.MAX, ...this.eqOf(user) }; }
+  eqSet(user, m, from) {
+    this.eqAll()[user + '|' + this.id] = eq.clean(m);
+    for (const x of this.clients()) if (x !== from && x.user.name === user) this.send(x, this.eqMsg(user));
+    clearTimeout(this.st.eqT); this.st.eqT = setTimeout(() => { try { cfgMod.writeJson('eq.json', this.eqAll()); } catch (e) { this.log('Equalizer speichern: ' + e.message); } }, 400);
+  }
+  speechOut(f, user) {
+    const q = this.eqf || (this.eqf = new eq.Equalizer()), now = Date.now(); if (now - (this.eqAt || 0) > 250) q.reset(); this.eqAt = now;   // neuer Durchgang: kein Rest vom vorigen
+    q.set(this.eqOf(user)); return this.voiceOut(q.process(f));
+  }
   auClients() { return [...this.st.clients].filter(c => c.auWatch === this.id); }
   auState(c) { const m = { t: 'auState', radio: this.id, ...this.audioLevels(), running: !!this.running }; for (const x of c ? [c] : this.auClients()) this.send(x, m); }
   initAudioLevels(r) {
@@ -384,7 +398,7 @@ class Rig {
     if (data[0] !== 3) return;
     if (!this.tx || this.tx.user !== c.user.name || this.tx.kind !== 'voice' || this.tx.la || this.tx.play) return;   // la/play: Ton kommt aus dem Logprogramm bzw. Sprachspeicher
     if (this.tx.rade) return this.rade.mic(decode(data, 1));
-    this.radio.txAudio(this.voiceOut(decode(data, 1)));
+    this.radio.txAudio(this.speechOut(decode(data, 1), c.user.name));
   }
 
   // ---------- Rechte ----------
@@ -556,6 +570,7 @@ class Rig {
   onMessage(c, m) {
     const r = this.radio;
     switch (m.t) {
+      case 'eq': return this.eqSet(c.user.name, m, c);
       case 'audio': c.audio = !!m.on; c.opus = !!m.opus; this.pushState(); return;
       case 'control': return this.onControl(c, m);
       case 'radio': return this.onRadio(c, m);

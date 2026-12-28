@@ -132,6 +132,7 @@ function onMsg(m) {
       if (m.full) S.radio = m.full; else Object.assign(S.radio, m.patch);
       if (m.full || 'slices' in m.patch) Knob.onSlices(!!m.full); if (m.full || 'slices' in m.patch || 'freqB' in m.patch) Knob.onB(!!m.full); Knob.leds();
       if (m.full || 'power' in m.patch) renderStation(); renderRadio(); renderFlex(); if (m.full || 'keying' in m.patch) renderStInfo(); if (S.view === 'admin' && S.cfg && (m.full || 'connected' in m.patch || 'status' in m.patch)) renderDeviceCards(); break;
+    case 'eq': Eq.show(m); break;
     case 'auLevel': AuLvl.meter(m); break;
     case 'auState': AuLvl.state(m); break;
     case 'clock': onClock(m); break;
@@ -224,6 +225,25 @@ function renderTrx() {
   b.disabled = p === 'wait'; b.classList.toggle('noctl', p !== 'wait' && !isCtl()); b.title = isCtl() ? t(p === 'on' ? 'trxDo0' : 'trxDo1') : t('trxCtl');
   b.onclick = () => { if (!isCtl()) return toast(t('trxCtl') + ' · ' + (S.st.controller ? t('controlBy', { u: S.st.controller }) : t('noControl')), 'warn'); const on = S.radio.power !== 'on'; if (on || confirm(t('trxAsk', { n: $('#radioName').textContent }))) wsSend({ t: 'radio', cmd: 'trx', on }); };
 }
+
+// Equalizer für die gesendete Sprache: Werte je Benutzer und Radio, gerechnet wird im Gateway
+const Eq = {
+  v: null,
+  show(m) {
+    this.v = { on: m.on, g: m.g.slice() }; const box = $('#eqBands');
+    if (box.children.length !== m.bands.length) {
+      box.innerHTML = '';
+      m.bands.forEach((f, i) => box.append(h('div', { class: 'row eqrow' }, h('span', {}, f + ' Hz'), h('input', { type: 'range', min: -m.max, max: m.max, step: 1, 'aria-label': f + ' Hz', oninput: (e) => { this.v.g[i] = +e.target.value; this.send(); } }), h('span', { class: 'mono' }))));
+      $('#eqOn').onchange = (e) => { this.v.on = e.target.checked; this.send(); }; $('#eqReset').onclick = () => { this.v.g = this.v.g.map(() => 0); this.send(); };
+    }
+    this.draw();
+  },
+  draw() {
+    $('#eqOn').checked = this.v.on; $('#eqSt').textContent = t(this.v.on ? 'eqStOn' : 'eqStOff');
+    [...$('#eqBands').children].forEach((r, i) => { const g = this.v.g[i]; r.children[1].value = g; r.children[2].textContent = (g > 0 ? '+' : g < 0 ? '−' : '') + Math.abs(g) + ' dB'; });
+  },
+  send() { wsSend({ t: 'eq', ...this.v }); this.draw(); }
+};
 
 // VFO B / Slice B und die Tasten Split, A ⇄ B
 function hzB() { const r = S.radio; if (r.split && r.splitIdx != null) { const b = r.slices.find(s => s.idx === r.splitIdx); return b ? b.freq : 0; } return r.caps.slices ? 0 : (r.freqB || 0); }

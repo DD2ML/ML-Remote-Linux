@@ -17,7 +17,7 @@ const helper = require('./helper');
 
 const voice = require('./voice');
 // Eigene Versionsnummer der Linux-Ausgabe; BASE = Windows-Version, auf deren Quelltext sie beruht
-const VERSION = '1.0.2', BASE = '1.9.49'; process.env.MLR_VERSION = 'Linux ' + VERSION;
+const VERSION = '1.0.3', BASE = '1.9.49'; process.env.MLR_VERSION = 'Linux ' + VERSION;
 const SERVICE = !!process.env.MLR_SERVICE;   // läuft als systemd-Dienst: Neustart über Endecode 3
 const PUBLIC = path.join(__dirname, '..', 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
