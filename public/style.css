@@ -413,3 +413,6 @@ details summary { cursor: pointer; margin: 4px 0; }
 /* ZeroTier und Update-Hinweise */
 .ztl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 8px 0 12px; } .ztl dt { opacity: .7; } .ztl dd { margin: 0; overflow-wrap: anywhere; } .ztl a { color: #58a6ff; } .okc { color: #3fb950; } .warnc { color: #d29922; }
 .upnotes { white-space: pre-wrap; margin: 8px 0 0; font-family: inherit; }
+
+/* Radio ein/aus */
+.trxbtn { font-weight: 700; } .trxbtn.on { background: #1a7f37; border-color: #2ea043; color: #fff; } .trxbtn.off { background: #b42318; border-color: #d1382c; color: #fff; } .trxbtn:disabled { opacity: .65; }

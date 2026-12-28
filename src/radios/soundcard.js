@@ -3,9 +3,9 @@
 const { execFile } = require('child_process');
 const { nativeRequire } = require('../native');
 const usb = require('../usb');
-const { Decimator, Interpolator } = require('../dsp');
+const { Decimator, Interpolator, Resampler } = require('../dsp');
 
-const RATE = 48000, FRAME = 960;
+const RATE = 48000, INNER = 12000;   // Abtastrate der Soundkarte ab Werk, interne Rate des Gateways
 
 function audify() { return nativeRequire('audify'); }
 // Jede RtAudio-Instanz nummeriert selbst: Gerät immer in der Instanz suchen, die es auch öffnet. Der Name endet auf [hw:Karte,Gerät] (angepasstes librtaudio)
@@ -28,9 +28,10 @@ function mixer(card, key) {
 }
 
 class SoundcardIO {
-  constructor(inName, outName, onAudio, log, port) {
+  constructor(inName, outName, onAudio, log, port, rate = RATE) {
     this.inName = inName; this.outName = outName; this.onAudio = onAudio; this.log = log; this.port = port || '';
-    this.dec = new Decimator(4); this.interp = new Interpolator(4);
+    this.rate = rate; this.frame = rate / 50;   // 20 ms
+    if (rate === RATE) { this.dec = new Decimator(4); this.interp = new Interpolator(4); } else { this.dec = new Resampler(40, 147); this.interp = new Resampler(147, 40); }   // 44100 <-> 12000
     this.gRx = 1; this.gTx = 1; this.resetPeaks(); this.said = {};
   }
   // Pegel in dB: RX hinter dem Eingang, TX vor dem Ausgang der Soundkarte; wirkt ab dem nächsten Block
@@ -69,9 +70,9 @@ class SoundcardIO {
   }
   openIn(hit) {
     const { r, id } = openDev(this.a, hit);
-    r.openStream(null, { deviceId: id, nChannels: 1, firstChannel: 0 }, this.a.RtAudioFormat.RTAUDIO_SINT16, RATE, FRAME, 'ML-Remote RX',
+    r.openStream(null, { deviceId: id, nChannels: 1, firstChannel: 0 }, this.a.RtAudioFormat.RTAUDIO_SINT16, this.rate, this.frame, 'ML-Remote RX',
       (pcm) => {
-        const n = pcm.length >> 1; const f = new Float32Array(n);
+        const n = pcm.length >> 1; this.count(n); const f = new Float32Array(n);
         for (let i = 0; i < n; i++) f[i] = pcm.readInt16LE(i * 2) / 32768;
         this.onAudio(this.rxLevel(f, this.dec.process(f)));
       });
@@ -79,9 +80,13 @@ class SoundcardIO {
   }
   openOut(hit) {
     const { r, id } = openDev(this.a, hit);
-    r.openStream({ deviceId: id, nChannels: 1, firstChannel: 0 }, null, this.a.RtAudioFormat.RTAUDIO_SINT16, RATE, FRAME, 'ML-Remote TX', null, null);
+    r.openStream({ deviceId: id, nChannels: 1, firstChannel: 0 }, null, this.a.RtAudioFormat.RTAUDIO_SINT16, this.rate, this.frame, 'ML-Remote TX', null, null);
     this.outBuf = new Float32Array(0); this.rout = r; r.start();
   }
+  // Zählt die vom Radio gelieferten Werte: fehlen welche, gehen auf dem USB-Weg Pakete verloren
+  count(n) { const c = this.cnt; if (!c) return; const t = Number(process.hrtime.bigint()) / 1e9; if (!c.t0) c.t0 = t; else c.n += n; c.t = t; }
+  countStart() { this.cnt = { n: 0, t0: 0, t: 0 }; }
+  countEnd() { const c = this.cnt; this.cnt = null; return c && c.t - c.t0 > 1 ? c.n / (c.t - c.t0) : null; }
   shut(k) { const r = this[k]; this[k] = null; this[k + 'At'] = ''; if (!r) return; try { r.stop(); } catch {} try { r.closeStream(); } catch {} }
   rxLevel(raw, f) {
     const g = this.gRx; let a = this.pkIn, b = this.pkRx;
@@ -96,15 +101,15 @@ class SoundcardIO {
     this.pkTx = pk;
     const merged = new Float32Array(this.outBuf.length + up.length); merged.set(this.outBuf); merged.set(up, this.outBuf.length);
     let o = 0;
-    while (merged.length - o >= FRAME) {
-      const b = Buffer.alloc(FRAME * 2);
-      for (let i = 0; i < FRAME; i++) { let s = Math.round(merged[o + i] * 32767); b.writeInt16LE(s > 32767 ? 32767 : s < -32768 ? -32768 : s, i * 2); }
-      this.rout.write(b); o += FRAME;
+    while (merged.length - o >= this.frame) {
+      const b = Buffer.alloc(this.frame * 2);
+      for (let i = 0; i < this.frame; i++) { let s = Math.round(merged[o + i] * 32767); b.writeInt16LE(s > 32767 ? 32767 : s < -32768 ? -32768 : s, i * 2); }
+      this.rout.write(b); o += this.frame;
     }
     this.outBuf = merged.slice(o);
   }
   // Rest des Puffers mit Stille auf einen vollen Block auffüllen und ausgeben
-  flush() { if (this.rout && this.outBuf && this.outBuf.length) this.write(new Float32Array(Math.ceil((FRAME - this.outBuf.length) / 4) + 1)); }
+  flush() { if (this.rout && this.outBuf && this.outBuf.length) this.write(new Float32Array(Math.ceil((this.frame - this.outBuf.length) * INNER / this.rate) + 1)); }
   stop() {
     this.alive = false; clearInterval(this.keep); if (this.onUsb) usb.off('change', this.onUsb); this.onUsb = null;
     this.shut('rin'); this.shut('rout');

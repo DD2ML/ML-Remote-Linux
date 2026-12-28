@@ -51,7 +51,7 @@ class IC7300 extends CatSerialRadio {
     this.maxW = +dev.maxPower || 100;
     this.q = []; this.wait = false; this.sent = 0; this.buf = Buffer.alloc(0); this.n = 0;
     this.icMode = 0x01; this.icFil = 1; this.icWidth = -1; this.icData = false; this.cmpOn = false;
-    this.bandFreq = {};
+    this.bandFreq = {}; this.canPower = true;
     this.scopeSpan = 0; this.scopeOn = false; this.scopeDue = 0; this.scopeParts = null;
   }
 
@@ -75,10 +75,17 @@ class IC7300 extends CatSerialRadio {
     this.q.push({ b, read: !!read });
   }
   pump() {
-    if (!this.port || !this.port.isOpen) return;
+    if (!this.port || !this.port.isOpen || this.pwrHold) return;
     if (this.wait && Date.now() - this.sent < 80) return;
     const f = this.q.shift(); if (!f) { this.wait = false; return; }
-    this.port.write(f.b); this.wait = true; this.sent = Date.now();
+    this.raw(f.b); this.wait = true; this.sent = Date.now();
+  }
+  offText() { return `Keine Antwort vom Radio (ausgeschaltet? CI-V ${this.addr.toString(16).toUpperCase()}h)`; }
+  probeCmd() { return this.frame([0x03]); }
+  // Zum Wecken verlangt das Handbuch bei 115200 Bd etwa 150 x FE vor dem Befehl 18 01
+  async pwrSend(on, nap) {
+    this.q = []; this.wait = false; if (!on) return this.raw(this.frame([0x18, 0x00]));
+    this.scopeOn = false; const b = Buffer.concat([Buffer.alloc(150, 0xFE), this.frame([0x18, 0x01])]); this.raw(b); await nap(1500); if (!this.aliveAt) this.raw(b);
   }
   write() {}           // kein ASCII-CAT
   unkeyCmd() { return ''; }
@@ -116,6 +123,7 @@ class IC7300 extends CatSerialRadio {
       if (from !== this.addr || (to !== ME && to !== 0x00)) continue;
       const body = fr.subarray(4, fr.length - 1);
       const scope = body.length >= 2 && body[0] === 0x27 && body[1] === 0x00;
+      this.aliveAt = Date.now();
       if (to === ME && !scope) this.wait = false;                     // Antwort → nächster Frame darf raus
       try { this.onCiv(body); } catch (e) { this.log('CI-V: ' + e.message); }
     }

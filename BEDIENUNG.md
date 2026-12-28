@@ -69,7 +69,9 @@ Unter Admin → Netzwerk die IP des Caddy-Pis bei „Vertraute Reverse-Proxys“
 
 ## Senden
 
-Senden ist nach der Installation gesperrt. Der Admin gibt es frei. PTT fällt ab beim Loslassen, bei Verbindungsverlust, bei fehlendem Heartbeat, nach der maximalen Sendedauer und bei STOP TX. Außerhalb der freigegebenen Sendebereiche (Admin → Station & Senden) wird nicht gesendet.
+Senden darf, wer beim Benutzer das Senderecht hat und die Kontrolle über das Radio besitzt. PTT fällt ab beim Loslassen, bei Verbindungsverlust, bei fehlendem Heartbeat, nach der maximalen Sendedauer und bei STOP TX. Außerhalb der freigegebenen Sendebereiche (Admin → Station & Senden) wird nicht gesendet.
+
+**Radio ein- und ausschalten (FT-710, FT-2000, IC-7300):** Neben der Radioauswahl steht der Knopf **TRX an** (grün) oder **TRX aus** (rot). Schalten kann, wer die Kontrolle über das Radio hat, nicht während des Sendens. Das Radio muss dafür am Strom hängen. Verschwindet beim Ausschalten auch der USB-Anschluss des Radios, geht das Einschalten nur am Gerät.
 Tastatur: Leertaste = PTT · F1–F12 = CW-Makros · Esc = Stopp · Mausrad = abstimmen · Strg+Mausrad = Zoom
 
 ## K3/K3S und FT-2000: Funktionen aus ML-Control (neu in 1.7)

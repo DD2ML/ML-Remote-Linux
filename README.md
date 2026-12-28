@@ -2,13 +2,13 @@
 
 Fernbedienung für Amateurfunkstationen im Browser. Dieses Projekt ist die **Linux-Version** des Gateways für Raspberry Pi OS (64 Bit) ab Version 13 (trixie). Die Windows-Version ist ein eigenes Projekt: [DD2ML/ML-Remote](https://github.com/DD2ML/ML-Remote).
 
-**Version 1.0.1**, Basis Windows 1.9.49. Die Nummern beider Versionen sind unabhängig, die Basis steht bei jeder Version dabei.
+**Version 1.0.2**, Basis Windows 1.9.49. Die Nummern beider Versionen sind unabhängig, die Basis steht bei jeder Version dabei.
 
-> **Hinweis:** 1.0.1 ist mit simulierten Geräten getestet, aber noch nicht an einer echten Station geprüft. Bitte zuerst mit Dummyload senden.
+> **Hinweis:** 1.0.2 ist mit simulierten Geräten getestet, aber noch nicht an einer echten Station geprüft. Bitte zuerst mit Dummyload senden.
 
 ## Unterschiede zur Windows-Version
 
-| | Windows 1.9.49 | Linux 1.0.1 |
+| | Windows 1.9.49 | Linux 1.0.2 |
 |---|---|---|
 | Installation | Setup-Programm, Tray-Symbol | eine Skriptdatei, Dienst, Befehl `ml-remote` |
 | Update | neues Setup | im Browser über „Nach Update suchen“ oder `ml-remote update` |
@@ -22,6 +22,9 @@ Fernbedienung für Amateurfunkstationen im Browser. Dieses Projekt ist die **Lin
 | microHAM | ja | noch nicht |
 | RTTY | FSK und AFSK | nur AFSK |
 | Übernahme aus ML-Control | ja | nein |
+| Allgemeine Sendesperre | ja | nein, nur das Senderecht je Benutzer |
+| Radio ein- und ausschalten | nein | FT-710, FT-2000, IC-7300 |
+| Soundkarte des FT-710 | 48 kHz | 44,1 kHz |
 
 ## Installation
 
@@ -35,7 +38,7 @@ Es fragt nur nach Name und Passwort des ersten Admins.
 
 Anleitung: [LIESMICH.md](LIESMICH.md), Bedienung: [BEDIENUNG.md](BEDIENUNG.md), Änderungen: [CHANGELOG.md](CHANGELOG.md)
 
-Senden ist nach der Installation gesperrt, bis der Admin es freigibt. Verantwortlich für die Aussendung ist der Funkamateur, der die Station betreibt.
+Wer senden darf, legt der Admin beim Benutzer fest. Verantwortlich für die Aussendung ist der Funkamateur, der die Station betreibt.
 
 ## Aufbau
 
@@ -59,7 +62,7 @@ ARCH=arm64 NODE_BIN=/pfad/node-arm64 RADE=/pfad/rade_c RADE_BUILD=/pfad/rade_c/b
 ASOUND=/pfad/mit/libasound.so.2-arm64 linux/build.sh
 ```
 
-Ergebnis: `linux/out/arm64/ML-Remote-Linux-1.0.1-arm64.sh`
+Ergebnis: `linux/out/arm64/ML-Remote-Linux-1.0.2-arm64.sh`
 
 ## Lizenz
 

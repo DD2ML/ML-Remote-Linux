@@ -32,7 +32,7 @@ class FT2000 extends CatSerialRadio {
     this.state.agcModes = ['off', 'fast', 'med', 'slow'];
     this.state.caps = { pan: false, cw: false, slices: false, voiceTx: true };
     this.state.slices = [{ idx: 0, freq: 14000000, mode: 'USB', filterLo: 0, filterHi: 0 }];
-    this.n = 0;
+    this.n = 0; this.canPower = true;
   }
   // Beim Senden: RM5 = Leistung (0–255 über die Maximalleistung), RM6 = SWR (Skala undokumentiert, Näherung)
   pollCmds() {

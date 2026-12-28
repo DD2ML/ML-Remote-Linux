@@ -16,7 +16,7 @@ class CatSerialRadio extends RadioBase {
     this.openPort();
     this.startKeying();
     this.startSdr();
-    this.audio = new SoundcardIO(this.sc.audioIn, this.sc.audioOut, (f) => this.emit('audio', f), (m) => this.log(m), this.sc.port);
+    this.audio = new SoundcardIO(this.sc.audioIn, this.sc.audioOut, (f) => this.emit('audio', f), (m) => this.log(m), this.sc.port, this.audioRate);
     if (this.au) this.audio.setGain(this.au.rx, this.au.tx);
     try { this.audio.start(); } catch (e) { this.log('Audio: ' + e.message); }
   }
@@ -27,20 +27,21 @@ class CatSerialRadio extends RadioBase {
     this.set({ status: `Öffne ${this.sc.port.replace(/^.*\//, '')} @ ${this.sc.baud}` });
     const port = new SerialPort({ path: this.sc.port, baudRate: +this.sc.baud, autoOpen: false });
     this.port = port;
+    if (this.canPower && !this.state.power) this.pwr('wait');
     port.open((err) => {
-      if (err) { this.set({ connected: false, status: portError(this.sc.port, err) }); return this.retry(); }
+      if (err) { this.set({ connected: false, status: portError(this.sc.port, err) }); this.gone(); return this.retry(); }
       port.set({ dtr: true, rts: this.sc.type === 'ft2000' }, (e) => { if (e) this.log('DTR/RTS am CAT-Port: ' + e.message); });   // Leitungen wie unter Windows: DTR an, RTS aus. Der FT-2000 antwortet ab Werk nur mit RTS (Menü CAT RTS)
       this.set({ connected: true, status: 'Verbunden' }); this.lastRx = Date.now();
-      this.pollTimer = setInterval(() => this.poll(), 250);
+      this.aliveAt = 0; this.nOff = 0; this.openAt = Date.now(); this.pollTimer = setInterval(() => this.tick(), 250);
     });
     port.on('data', (d) => this.onData(d));
-    port.on('close', () => { clearInterval(this.pollTimer); this.set({ connected: false, status: 'Schnittstelle geschlossen' }); this.retry(); });
+    port.on('close', () => { clearInterval(this.pollTimer); this.set({ connected: false, status: 'Schnittstelle geschlossen' }); this.gone(); this.retry(); });
     port.on('error', (e) => this.log('Seriell: ' + e.message));
   }
   // ASCII-CAT: Antworten enden mit ';' (der IC-7300 überschreibt das für CI-V)
   onData(d) {
     this.rx += d.toString('latin1'); this.lastRx = Date.now();
-    let i; while ((i = this.rx.indexOf(';')) >= 0) { const r = this.rx.slice(0, i); this.rx = this.rx.slice(i + 1); if (r) this.onReply(r.replace(/^[\r\n]+/, '')); }
+    let i; while ((i = this.rx.indexOf(';')) >= 0) { const r = this.rx.slice(0, i); this.rx = this.rx.slice(i + 1); if (r) { const q = r.replace(/^[\r\n]+/, ''); if (/^F[AB]\d{8,9}$/.test(q)) this.aliveAt = Date.now(); this.onReply(q); } }
     if (this.rx.length > 512) this.rx = '';
   }
   // Eine Spektrumzeile (dBm) an Flex-Emulation und Browser weitergeben (SDR-Stick und IC-7300-Scope)
@@ -150,7 +151,35 @@ class CatSerialRadio extends RadioBase {
   }
   sdrSet(gain) { if (!this.sdr) throw new Error('Kein SDR-Stick eingerichtet'); this.sdr.setGain(gain); }
   retry() { if (!this.stopped) { clearTimeout(this.rt); this.rt = setTimeout(() => this.openPort(), 3000); } }
-  write(s) { this.vfoFlush(); if (this.port && this.port.isOpen) this.port.write(s); }
+  write(s) { if (this.pwrHold) return; this.vfoFlush(); this.raw(s); }
+  raw(s) { if (this.port && this.port.isOpen) { this.wroteAt = Date.now(); this.port.write(s); } }
+  // ---------- Radio ein- und ausschalten (canPower: FT-710, FT-2000, IC-7300) ----------
+  // state.power: on = antwortet, off = antwortet nicht, wait = schaltet gerade. Ein ausgeschaltetes Radio wird nur alle 3 s kurz gefragt
+  pwr(v) { if (this.state.power !== v) this.set({ power: v }); }
+  gone() { if (this.canPower && !this.pwrHold && !this.stopped) this.pwr('off'); }
+  tick() {
+    if (!this.canPower) return this.poll(); if (this.pwrHold) return;
+    if (Date.now() - this.aliveAt < 5000) { this.offCmd = false; this.pwr('on'); return this.poll(); }
+    if (Date.now() - this.openAt > 2000) this.pwr('off'); const st = this.offCmd ? 'Ausgeschaltet' : Date.now() - this.lastRx > 5000 || this.nOff > 20 ? this.offText() : ''; if (st && this.state.status !== st) this.set({ status: st });
+    if (this.nOff++ % 12 === 0) this.raw(this.probeCmd());
+  }
+  offText() { return 'Keine Antwort vom Radio (ausgeschaltet?)'; }
+  probeCmd() { return 'FA;'; }
+  // Yaesu: Der Einschaltbefehl gilt erst beim zweiten Mal, 1 bis 2 s nach dem ersten Zeichen
+  async pwrSend(on, nap) { if (!on) return this.raw('PS0;'); this.raw('PS1;'); await nap(1200); this.raw('PS1;'); }
+  async setTrx(on) {
+    if (this.pwrHold) throw new Error('Das Radio schaltet gerade');
+    if (!this.port || !this.port.isOpen) throw new Error('Keine Verbindung zum Anschluss des Radios. Schalten geht nur am Gerät');
+    const nap = (ms) => new Promise(r => setTimeout(r, ms)); for (const q of [this.vfo.A, this.vfo.B]) { clearTimeout(q.t); clearTimeout(q.rt); q.t = null; q.want = 0; }
+    this.pwrHold = true; this.pwr('wait');
+    try {
+      if (!on) { await this.pwrSend(false, nap); await nap(3000); this.aliveAt = 0; this.nOff = 1; this.offCmd = true; return; }
+      const quiet = 2200 - (Date.now() - (this.wroteAt || 0)); if (quiet > 0) await nap(quiet);   // vorher Ruhe auf der Leitung, sonst stimmt der Abstand nicht
+      this.aliveAt = 0; await this.pwrSend(true, nap);
+      for (let i = 0; i < 15 && !this.aliveAt && !this.stopped; i++) { await nap(1000); if (!this.aliveAt) this.raw(this.probeCmd()); }
+      if (!this.aliveAt && !this.stopped) throw new Error(`${this.state.model} hat sich nicht eingeschaltet`);
+    } finally { this.pwrHold = false; if (!this.stopped) this.pwr(this.aliveAt ? 'on' : 'off'); }
+  }
   // Lage des Filters zur angezeigten Frequenz: LSB-Seite links, USB-Seite rechts, CW/AM/FM mittig, RTTY um Mark/Space (170 Hz Shift).
   // Die Treiber melden nur die Breite; bei einem Mode-Wechsel wird die Lage sofort neu bestimmt.
   passband(patch) {

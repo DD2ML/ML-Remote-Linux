@@ -36,11 +36,12 @@
       <button id="radioBtn" class="btn small radiobtn" aria-haspopup="listbox"><i class="dot"></i><b id="radioName">Radio</b><span id="radioSub" class="muted"></span><span class="caret">▾</span></button>
       <div id="radioPop" class="radiopop card hidden" role="listbox"></div>
     </div>
+    <button id="trxBtn" class="btn small trxbtn hidden"></button>
     <div class="ctl">
       <span id="ctlText" class="muted small"></span>
       <button id="ctlBtn" class="btn small"></button>
     </div>
-    <button id="txBadge" class="pill txbadge"></button>
+    <span id="txBadge" class="pill txbadge hidden"></span>
     <button id="listenBtn" class="btn small primary"><span data-i18n="listen">Hören</span></button>
     <span id="delay" class="muted small mono"></span>
     <button id="layoutBtn" class="btn ghost small" title="Ansicht anpassen">▦ <span data-i18n="layout">Ansicht</span></button>
@@ -432,7 +433,6 @@
       <div class="card">
         <h3><span data-i18n="status">Status</span><span class="grow"></span><button class="btn small" id="aReload" data-i18n="reload">Aktualisieren</button></h3>
         <div id="aStatus" class="mono small"></div>
-        <div class="row"><button class="btn" id="aTxToggle"></button></div>
       </div>
       <div class="card"><h3 data-i18n="txlog">Sendeprotokoll</h3><div class="tablewrap short"><table class="tbl" id="aTxlog"><tbody></tbody></table></div></div>
       <div class="card"><h3 data-i18n="syslog">Systemprotokoll</h3><pre id="aSyslog" class="mono small syslog"></pre></div>

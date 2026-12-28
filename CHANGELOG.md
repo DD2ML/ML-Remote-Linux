@@ -2,6 +2,19 @@
 
 Jede Version nennt getrennt, was nur Linux betrifft und welcher Stand der Windows-Version enthalten ist.
 
+## 1.0.2
+
+**Nur Linux, alle Radios:**
+- Die allgemeine Sendesperre ist entfallen. Wer senden darf, bestimmt nur noch das Senderecht beim Benutzer.
+- FT-710, FT-2000 und IC-7300 lassen sich neben der Radioauswahl ein- und ausschalten (grün = an, rot = aus), mit Kontrolle über das Radio und nicht während des Sendens.
+
+**Nur Linux, nur Yaesu FT-710:**
+- Gegen verzerrtes Sendeaudio (vermutlich gestörte Audiopakete auf dem USB-Weg des Raspberry Pi): Die Soundkarte des FT-710 läuft jetzt mit 44,1 statt 48 kHz.
+- Solange das Radio sendet, liest ML-Remote das Scope nicht aus. Der Wasserfall steht so lange.
+- Nach Prüfton und FT8 steht im Protokoll, ob das USB-Audio vom Radio vollständig ankam.
+
+**Übernommen aus Windows:** unverändert Stand 1.9.49.
+
 ## 1.0.1
 
 **Wichtig für alle mit einem Yaesu FT-710: bitte aktualisieren.** Mit 1.0.0 kann das Radio sofort nach dem Verbinden dauerhaft auf Sendung gehen, auch noch nach dem Beenden von ML-Remote. Bis zum Update das USB-Kabel abziehen.

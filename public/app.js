@@ -131,7 +131,7 @@ function onMsg(m) {
     case 'radio':
       if (m.full) S.radio = m.full; else Object.assign(S.radio, m.patch);
       if (m.full || 'slices' in m.patch) Knob.onSlices(!!m.full); if (m.full || 'slices' in m.patch || 'freqB' in m.patch) Knob.onB(!!m.full); Knob.leds();
-      renderRadio(); renderFlex(); if (m.full || 'keying' in m.patch) renderStInfo(); if (S.view === 'admin' && S.cfg && (m.full || 'connected' in m.patch || 'status' in m.patch)) renderDeviceCards(); break;
+      if (m.full || 'power' in m.patch) renderStation(); renderRadio(); renderFlex(); if (m.full || 'keying' in m.patch) renderStInfo(); if (S.view === 'admin' && S.cfg && (m.full || 'connected' in m.patch || 'status' in m.patch)) renderDeviceCards(); break;
     case 'auLevel': AuLvl.meter(m); break;
     case 'auState': AuLvl.state(m); break;
     case 'clock': onClock(m); break;
@@ -205,17 +205,24 @@ function renderStation() {
   else if (st.queue.includes(me.name)) { txt.textContent = t('controlBy', { u: st.controller }) + ' · ' + t('queuePos', { n: st.queue.indexOf(me.name) + 1 }); btn.textContent = t('cancelReq'); btn.onclick = () => wsSend({ t: 'control', action: 'cancel' }); }
   else { txt.textContent = t('controlBy', { u: st.controller }); btn.textContent = rank() >= 2 ? t('takeControl') : t('request'); btn.onclick = () => { if (rank() >= 2) { if (confirm(t('takeControl') + '?')) wsSend({ t: 'control', action: 'take' }); } else wsSend({ t: 'control', action: 'request' }); }; }
   const tb = $('#txBadge');
-  tb.classList.toggle('on', !!st.txEnabled); tb.classList.toggle('active', !!st.tx);
-  tb.textContent = st.tx ? `TX · ${st.tx.user}` : (st.txEnabled ? t('txOn') : t('txOff'));
-  tb.onclick = () => { if (rank() >= 2 && confirm((st.txEnabled ? t('txOff') : t('txOn')) + '?')) wsSend({ t: 'admin', action: 'txEnable', on: !st.txEnabled }); };
+  tb.classList.toggle('hidden', !st.tx); tb.classList.toggle('active', !!st.tx); tb.textContent = st.tx ? `TX · ${st.tx.user}` : '';
   const ctl = isCtl();
   $$('#p-radio button, #p-radio input, #p-radio select, #bands button, #p-txp button, #p-txp input, #modeSel, #filterSel, #pwrSl').forEach(e => { if (!e.closest('.keep')) e.disabled = !ctl; });
   $('#volSl').disabled = false; $('#micAuto').disabled = false; $('#micSl').disabled = Audio_.micAuto(); $('#micBoost').disabled = RD.on();
-  const canTx = ctl && me.tx && st.txEnabled;
+  const canTx = ctl && me.tx && !trxOff();
   $('#pttBtn').disabled = !canTx; $('#pttFab').disabled = !canTx;
   $('#stopTx').disabled = !(st.tx && (rank() >= 1));
-  renderUsers(); renderRadioSel(); renderAmp(); renderFtx(); renderVfoB();
+  renderTrx(); renderUsers(); renderRadioSel(); renderAmp(); renderFtx(); renderVfoB();
   $('#tuneBtn').classList.toggle('on', !!(st.tx && st.tx.kind === 'tune'));
+}
+
+// Radio ein/aus (nur Radios, die es per Befehl können): grün = an, rot = aus
+const trxOff = () => /^(off|wait)$/.test((S.radio && S.radio.power) || '');
+function renderTrx() {
+  const b = $('#trxBtn'), p = S.radio && S.radio.power; b.classList.toggle('hidden', !p); if (!p) return;
+  b.classList.toggle('on', p === 'on'); b.classList.toggle('off', p === 'off'); b.textContent = t(p === 'on' ? 'trxOn' : p === 'off' ? 'trxOff' : 'trxWait');
+  b.disabled = p === 'wait' || !isCtl(); b.title = isCtl() ? t(p === 'on' ? 'trxDo0' : 'trxDo1') : t('trxCtl');
+  b.onclick = () => { const on = S.radio.power !== 'on'; if (on || confirm(t('trxAsk', { n: $('#radioName').textContent }))) wsSend({ t: 'radio', cmd: 'trx', on }); };
 }
 
 // VFO B / Slice B und die Tasten Split, A ⇄ B
@@ -1620,8 +1627,6 @@ async function adminLoad() {
     S.cfg = cf.config; S.adminStatus = st;
     renderDeviceCards(); fillStation(); fillCluster(); fillWavelogOverview(us.users, st); fillNetwork(); renderAdminUsers(us.users);
     $('#aStatus').innerHTML = `ML-Remote Linux ${esc(st.version || '')} · ${t('upBase')} ${esc(st.base || '')} · ${esc(cf.dataDir)}<br>${(st.radios || []).map(r => esc(r.name) + ': ' + (r.running ? esc(r.status) + (r.controller ? ' · ' + esc(r.controller) : '') : t('idleOff'))).join('<br>')}<br>${t('rotors')}: ${st.rotors.map(r => esc(r.name) + (r.connected ? ' ✓' : ' –')).join(', ') || '–'} · Cluster: ${st.cluster.enabled ? (st.cluster.connected ? '✓ ' : '… ') + esc(st.cluster.host) : '–'} · cty.dat: ${st.cty ? '✓' : '–'}<br>Clients: ${st.clients} · Uptime: ${Math.round(st.uptime / 60)} min<br>${esc(st.logfile || '')}`;
-    $('#aTxToggle').textContent = S.st.txEnabled ? t('txDisable') : t('txEnable'); $('#aTxToggle').className = 'btn ' + (S.st.txEnabled ? 'danger' : 'primary');
-    $('#aTxToggle').onclick = () => { wsSend({ t: 'admin', action: 'txEnable', on: !S.st.txEnabled }); setTimeout(adminLoad, 300); };
     const tb = $('#aTxlog tbody'); tb.innerHTML = '';
     for (const e of tl.entries) tb.append(h('tr', {}, h('td', { class: 'mono' }, e.ts.replace('T', ' ').slice(0, 19)), h('td', {}, e.radio || ''), h('td', {}, e.user), h('td', {}, e.kind), h('td', { class: 'mono' }, (e.freq / 1000).toFixed(1)), h('td', {}, e.mode), h('td', {}, e.sec + ' s'), h('td', {}, e.end)));
     $('#aSyslog').textContent = sl.lines.join('\n');

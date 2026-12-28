@@ -64,10 +64,12 @@ static void put(char id, const void *d, int n) {
 // Status nur bei Änderung melden
 static void status(const char *s) { static char last[200]; if (strcmp(last, s)) { snprintf(last, sizeof last, "%s", s); put('S', s, (int)strlen(s)); } }
 
+static volatile int paused = 0;   // 'P' = nicht lesen (Radio sendet), 'G' = weiter
+static void order(char c) { if (c == 'P') paused = 1; else if (c == 'G') paused = 0; }
 #ifdef _WIN32
-static DWORD WINAPI watch(LPVOID p) { char c; DWORD n; (void)p; while (ReadFile(GetStdHandle(STD_INPUT_HANDLE), &c, 1, &n, NULL) && n) {} quit(0); return 0; }
+static DWORD WINAPI watch(LPVOID p) { char c; DWORD n; (void)p; while (ReadFile(GetStdHandle(STD_INPUT_HANDLE), &c, 1, &n, NULL) && n) order(c); quit(0); return 0; }
 #else
-static void *watch(void *p) { char c; (void)p; while (read(0, &c, 1) > 0) {} quit(0); return NULL; }
+static void *watch(void *p) { char c; (void)p; while (read(0, &c, 1) > 0) order(c); quit(0); return NULL; }
 #endif
 
 static Lib load(const char *name, int argc, char **argv) {
@@ -148,6 +150,7 @@ int main(int argc, char **argv) {
     for (;;) {
       double t = now(); uint16_t got = 0;
       if (t - beat >= 1) { beat = t; put('H', NULL, 0); }
+      if (paused) { good = t; nap(20); continue; }
       // Übertragung nach jedem Lesen beenden, sonst verschieben Lesepausen den Datenstrom um einzelne Bits
       int s = fRead(h, buf, CHUNK, &got, 1);
       if (s) { char m[80]; snprintf(m, sizeof m, "err Lesen (%d)", s); status(m); break; }

@@ -58,12 +58,14 @@ class Ft710Scope {
         if (id === 0x52 && n === BINS) this.onRow(v); else if (id === 0x53) this.onStatus(v.toString('utf8'));
       }
     });
-    p.stdin.on('error', () => {});
+    p.stdin.on('error', () => {}); if (this.paused) this.pause(true);
     p.on('error', (e) => this.onStatus('err ' + e.message));
     p.on('close', () => { if (this.p === p) { this.p = null; clearInterval(this.wd); if (!this.stopped) this.rt = setTimeout(() => this.start(), 3000); } });
     // Das Öffnen des USB-Bausteins kann hängen: ohne Lebenszeichen neu starten
     clearInterval(this.wd); this.wd = setInterval(() => { if (this.p === p && Date.now() - this.seen > 20000) p.kill('SIGKILL'); }, 2000);
   }
+  // Beim Senden nichts vom Scope lesen: Der Datenstrom stört auf demselben USB-Kabel das Sendeaudio
+  pause(on) { this.paused = on; try { this.p && this.p.stdin.write(on ? 'P' : 'G'); } catch {} }
   stop() { this.stopped = true; clearInterval(this.wd); clearTimeout(this.rt); const p = this.p; this.p = null; if (p) { try { p.stdin.end(); } catch {} setTimeout(() => { if (p.exitCode === null) p.kill('SIGKILL'); }, 1000).unref(); } }
 }
 
@@ -78,7 +80,8 @@ class FT710 extends CatSerialRadio {
     this.state.agcModes = ['off', 'fast', 'med', 'slow', 'auto'];
     this.state.caps = { pan: false, cw: false, slices: false, voiceTx: true };
     this.state.slices = [{ idx: 0, freq: 14200000, mode: 'USB', filterLo: 0, filterHi: 0 }];
-    this.n = 0; this.vs = false; this.vf = { A: 0, B: 0 };
+    this.audioRate = 44100;   // bei 48 kHz sind die Audiopakete für den USB-Weg des Raspberry Pi zu groß (192 statt höchstens 188 Byte) und werden zerlegt
+    this.canPower = true; this.n = 0; this.vs = false; this.vf = { A: 0, B: 0 };
   }
   async start() { await super.start(); if (this.sc.scopeEnabled !== false) this.startScope(); }
 
@@ -181,7 +184,10 @@ class FT710 extends CatSerialRadio {
       case 'rfgain': return this.write(`RG0${pad(scale(+val, 250, 255), 3)};RG0;`);
     }
   }
-  ptt(on) { this.write(on ? 'TX1;' : 'TX0;'); }
+  ptt(on) { if (on && this.sdr) this.sdr.pause(true); this.write(on ? 'TX1;' : 'TX0;'); if (!on && this.sdr) this.sdr.pause(false); }
+  // Prüfton und FT8: kommt der Ton vom Radio vollständig zurück?
+  txPacketsReset() { if (this.audio) this.audio.countStart(); }
+  txPackets() { const r = this.audio && this.audio.countEnd(); return r ? `USB-Audio vom Radio ${(r / this.audioRate * 100).toFixed(1)} % (${Math.round(r)} von ${this.audioRate} Werten/s)` : null; }
   cwSpeed(w) { this.write(`KS${pad(Math.max(4, Math.min(60, Math.round(w))), 3)};KS;`); }
   setPower(w) { this.write(`PC${pad(Math.max(5, Math.min(+this.sc.maxPower || 100, 100, Math.round(w))), 3)};PC;`); }
   setBand(n) { if (n >= 0 && n <= 10) { this.vfoFree(); this.write(`BS${pad(n, 2)};FA;FB;`); } }
@@ -234,7 +240,7 @@ class FT710 extends CatSerialRadio {
     this.sdr.request(this.state.pan.center, span); this.sdr.start();
     this.set({ caps: this.state.caps, pan: this.state.pan }); this.panLevels();
     this.on('state', (patch) => {
-      if (patch.tx !== undefined) this.sdr.freeze = !!patch.tx;
+      if (patch.tx !== undefined) { this.sdr.freeze = !!patch.tx; this.sdr.pause(!!patch.tx); }
       if (patch.slices) this.followVfo();
     });
   }
