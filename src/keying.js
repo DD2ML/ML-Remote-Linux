@@ -7,19 +7,29 @@ const { portError } = require('./usb');
 
 // ---------- gemeinsam genutzte COM-Ports (PTT und CW können auf demselben Port liegen) ----------
 const pool = new Map();
+// Die Leitungen lassen sich nicht sicher steuern: Port schließen und bis zum Neuanstecken oder Speichern nicht wieder öffnen (jedes Öffnen könnte tasten)
+function fault(e, er) {
+  if (e.bad || !e.port.isOpen) return;
+  e.bad = true; e.ready = false; e.waiters = []; clearInterval(e.retry); e.err = 'DTR/RTS lassen sich nicht sicher ausschalten, der Port wurde deshalb geschlossen. Tastung ist aus. Sendet das Radio, USB-Kabel abziehen';
+  e.log(`${e.path}: ${e.err} (${er.message})`); try { e.port.close(() => {}); } catch {}
+  for (const f of e.onFault) f();
+}
 function openPort(path, baud, log, wk) {
   let e = pool.get(path);
   if (e) { e.refs++; return e; }
-  e = { path, refs: 1, port: null, lines: { rts: false, dtr: !!wk }, ready: false, err: '', onData: null, waiters: [] };
+  e = { path, refs: 1, port: null, lines: { rts: false, dtr: !!wk }, ready: false, err: '', onData: null, waiters: [], onFault: [], log };
   pool.set(path, e);
   const { SerialPort } = nativeRequire('serialport');
-  const port = new SerialPort({ path, baudRate: baud || 9600, stopBits: wk ? 2 : 1, autoOpen: false, hupcl: false, rtscts: false });
+  const port = new SerialPort({ path, baudRate: baud || 9600, stopBits: wk ? 2 : 1, autoOpen: false, hupcl: true, rtscts: false });   // hupcl: beim Schließen schaltet auch Linux selbst DTR/RTS aus, selbst nach einem Absturz
   e.port = port;
   e.open = (quiet) => port.open((err) => {
+    if (e.dead) return void (err || port.close(() => {}));
     if (err) { e.err = portError(path, err); if (!quiet) log(`${path}: ${e.err}`); return; }
-    // Linux setzt DTR/RTS beim Öffnen aktiv – sofort in Ruhelage
-    port.set({ rts: e.lines.rts, dtr: e.lines.dtr }, () => {});
-    e.err = ''; e.ready = true; for (const w of e.waiters.splice(0)) w();
+    // Linux setzt DTR/RTS beim Öffnen aktiv, die angepasste Bibliothek schaltet sie sofort aus. Benutzt wird der Port erst, wenn die Ruhelage bestätigt ist
+    port.set({ rts: e.lines.rts, dtr: e.lines.dtr }, (er) => {
+      if (er) return fault(e, er);
+      e.err = ''; e.ready = true; for (const w of e.waiters.splice(0)) w();
+    });
   });
   e.open();
   port.on('data', (d) => e.onData && e.onData(d));
@@ -31,13 +41,14 @@ function openPort(path, baud, log, wk) {
 function closePort(e) {
   if (!e || --e.refs > 0) return;
   pool.delete(e.path); clearInterval(e.retry);
+  e.dead = true; if (!e.port.isOpen) return;   // öffnet er sich gerade erst, schließt ihn e.open
   try { e.port.set({ rts: false, dtr: false }, () => { try { e.port.close(); } catch {} }); } catch { try { e.port.close(); } catch {} }
 }
 function setLine(e, line, on) {
   if (!e) return;
   e.lines[line] = on;
-  const apply = () => e.port.set({ rts: e.lines.rts, dtr: e.lines.dtr }, () => {});
-  if (e.ready) apply(); else e.waiters.push(apply);
+  const apply = () => e.port.set({ rts: e.lines.rts, dtr: e.lines.dtr }, (er) => { if (er) fault(e, er); });
+  if (e.ready) apply(); else if (!e.bad) e.waiters.push(apply);
 }
 
 // ---------- Morse für die Tastleitung ----------
@@ -77,6 +88,7 @@ class Keying extends EventEmitter {
     if (this.pttMode === 'com') { this.pttP = openPort(d.pttPort, 9600, this.log); this.pttLine = d.pttLine === 'DTR' ? 'dtr' : 'rts'; this.ptt(false); }
     if (this.cwMode === 'com') { this.cwP = openPort(d.cwPort, 9600, this.log); this.cwLine = d.cwLine === 'RTS' ? 'rts' : 'dtr'; this.key(false); }
     if (this.cwMode === 'winkey') this.openWk();
+    for (const e of new Set([this.pttP, this.cwP, this.wk])) if (e) e.onFault.push(() => this.emit('status'));
   }
   stop() {
     this.abort();

@@ -20,6 +20,7 @@ F=ML-Remote-Linux-$V-$ARCH.sh; cp "linux/out/$ARCH/$F" linux/install.sh "$OUT/"
 # Prüfen: Paket auspacken, Module laden, FT8 erzeugen, Gateway starten
 S=$W/t; mkdir -p "$S" "$W/data"; tail -c +$((10#$(sed -n '2s/.* off=\([0-9]*\).*/\1/p' "$OUT/$F") + 1)) "$OUT/$F" | tar xz -C "$S"; N=$S/node/node
 "$N" -e "const a=require('$S/node_modules/audify');new a.RtAudio(a.RtAudioApi.LINUX_ALSA).getDevices();new a.OpusEncoder(48000,1,2048);if(!require('$S/node_modules/serialport').SerialPort)throw 1;console.log('Module geladen')" 2>/dev/null
+gcc -shared -fPIC -O1 -o "$W/lines.so" linux/test/lines.c -ldl; for t in normal defekt; do LINES_TEST=$t LD_PRELOAD=$W/lines.so "$N" linux/test/lines.js "$S"; done
 printf 'G ft8 1000 CQ DL1ABC JN58\nQ\n' | "$S/native/ftx/mlr-ftx" > "$W/ftx"; [ "$(stat -c %s "$W/ftx")" -gt 100000 ]; echo "FT8 in Ordnung"
 printf 'Q\0\0\0\0' | timeout 20 "$S/native/rade/mlr-rade" >/dev/null 2>&1; echo "RADE startet"
 printf testtest12 | MLR_DATA=$W/data "$N" "$S/src/cli.js" password test; MLR_DATA=$W/data "$N" "$S/src/cli.js" port 18080

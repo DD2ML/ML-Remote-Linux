@@ -2,6 +2,18 @@
 
 Jede Version nennt getrennt, was nur Linux betrifft und welcher Stand der Windows-Version enthalten ist.
 
+## 1.0.1
+
+**Wichtig für alle mit einem Yaesu FT-710: bitte aktualisieren.** Mit 1.0.0 kann das Radio sofort nach dem Verbinden dauerhaft auf Sendung gehen, auch noch nach dem Beenden von ML-Remote. Bis zum Update das USB-Kabel abziehen.
+
+**Nur Linux:**
+- Ursache behoben: An dem Port, der CW und PTT tastet, blieben DTR und RTS nach dem Öffnen eingeschaltet. Sie gehen jetzt direkt beim Öffnen aus und werden geprüft.
+- Lassen sich die Leitungen nicht sicher ausschalten, schließt ML-Remote den Port und meldet das am Radio und im Protokoll.
+- Beim Beenden gehen die Leitungen immer aus, auch nach einem Absturz.
+- Am FT-710 trotzdem RPTT SELECT = OFF in allen Betriebsarten einstellen: Linux schaltet DTR und RTS beim Öffnen für wenige Millisekunden ein.
+
+**Übernommen aus Windows:** unverändert Stand 1.9.49.
+
 ## 1.0.0
 
 **Übernommen aus Windows:** Stand 1.9.49 vollständig, außer den unten genannten Teilen.

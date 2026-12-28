@@ -1,4 +1,4 @@
-# ML-Remote Linux 1.0.0
+# ML-Remote Linux 1.0.1
 
 Gateway für Raspberry Pi OS ab Version 13 „trixie“ (64 Bit, auch Lite). Basis ist die Windows-Version 1.9.49. Linux hat eine eigene Versionsnummer.
 
@@ -76,7 +76,8 @@ Ein angestecktes Gerät erscheint nach etwa einer Sekunde unter **Admin → Ger�
 - FlexRadio, ARCO und andere Netzwerkrotoren, Antenna Genius, PGXL und Denkovi laufen wie bisher über das Netzwerk.
 - **Umstecken:** Geräte mit Seriennummer werden an jeder Buchse wiedererkannt. Wandler ohne Seriennummer und einzelne Soundkarten merkt sich ML-Remote nach der Buchse, sie sollten also an ihrer Buchse bleiben. Die Soundkarte im IC-7300 oder FT-710 folgt ihrem Radio.
 - **Ein Port, ein Programm:** Führt ein anderes Programm den Port in seinem Aufruf (z. B. `rigctld`), steht dessen Name am Gerät. Beide dürfen nicht gleichzeitig laufen.
-- **Beim Öffnen eines Ports** schaltet Linux DTR und RTS kurz ein, bevor ML-Remote sie setzt. An diesen Leitungen darf deshalb keine PTT hängen, bevor du das am Dummyload geprüft hast.
+- **Beim Öffnen eines Ports** schaltet Linux DTR und RTS für wenige Millisekunden ein, bevor ML-Remote sie ausschalten kann. Hängt an diesen Leitungen PTT oder CW, zuerst am Dummyload prüfen.
+- **FT-710:** RPTT SELECT = OFF in allen Betriebsarten, PC KEYING = DTR nur, wenn CW aus ML-Remote gebraucht wird.
 - **Lautstärke:** ML-Remote stellt die Soundkarte beim Öffnen auf feste Werte und schaltet AGC und Mithören aus. Den Pegel stellst du wie bisher in ML-Remote und am Radio ein.
 - **Strom:** Bei mehreren USB-Geräten das 27-W-Netzteil des Pi 5 oder einen USB-Verteiler mit eigenem Netzteil verwenden.
 - **Scope des FT-710:** Beim ersten Mal lädt ML-Remote dafür eine FTDI-Bibliothek aus dem Internet.
@@ -87,7 +88,7 @@ Fest 9600 Baud, 8N1. **Stopp** ist der Sanftstopp der Box (`G977`) und geht imme
 
 ## PTT und microHAM
 
-microHAM ist in 1.0.0 nicht enthalten. K3S und FT-2000 hängen direkt am Pi, die PTT geht per CAT. Der Sequenzer im microHAM-Interface ist dann nicht beteiligt. FSK-RTTY gibt es unter Linux nicht, RTTY läuft als AFSK.
+microHAM ist noch nicht enthalten. K3S und FT-2000 hängen direkt am Pi, die PTT geht per CAT. Der Sequenzer im microHAM-Interface ist dann nicht beteiligt. FSK-RTTY gibt es unter Linux nicht, RTTY läuft als AFSK.
 
 ## Interlock
 

@@ -29,7 +29,7 @@ class CatSerialRadio extends RadioBase {
     this.port = port;
     port.open((err) => {
       if (err) { this.set({ connected: false, status: portError(this.sc.port, err) }); return this.retry(); }
-      port.set({ dtr: true, rts: this.sc.type === 'ft2000' }, () => {});   // Leitungen wie unter Windows: DTR an, RTS aus. Der FT-2000 antwortet ab Werk nur mit RTS (Menü CAT RTS)
+      port.set({ dtr: true, rts: this.sc.type === 'ft2000' }, (e) => { if (e) this.log('DTR/RTS am CAT-Port: ' + e.message); });   // Leitungen wie unter Windows: DTR an, RTS aus. Der FT-2000 antwortet ab Werk nur mit RTS (Menü CAT RTS)
       this.set({ connected: true, status: 'Verbunden' }); this.lastRx = Date.now();
       this.pollTimer = setInterval(() => this.poll(), 250);
     });
