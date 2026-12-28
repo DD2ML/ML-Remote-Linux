@@ -6,7 +6,7 @@ Jede Version nennt getrennt, was nur Linux betrifft und welcher Stand der Window
 
 **Nur Linux, alle Radios:**
 - Die allgemeine Sendesperre ist entfallen. Wer senden darf, bestimmt nur noch das Senderecht beim Benutzer.
-- FT-710, FT-2000 und IC-7300 lassen sich neben der Radioauswahl ein- und ausschalten (grün = an, rot = aus), mit Kontrolle über das Radio und nicht während des Sendens.
+- FT-710, FT-2000 und IC-7300 lassen sich neben der Radioauswahl ein- und ausschalten (grün = an, rot = aus, grau durchgestrichen = Kontrolle fehlt), mit Kontrolle über das Radio und nicht während des Sendens.
 
 **Nur Linux, nur Yaesu FT-710:**
 - Gegen verzerrtes Sendeaudio (vermutlich gestörte Audiopakete auf dem USB-Weg des Raspberry Pi): Die Soundkarte des FT-710 läuft jetzt mit 44,1 statt 48 kHz.

@@ -221,8 +221,8 @@ const trxOff = () => /^(off|wait)$/.test((S.radio && S.radio.power) || '');
 function renderTrx() {
   const b = $('#trxBtn'), p = S.radio && S.radio.power; b.classList.toggle('hidden', !p); if (!p) return;
   b.classList.toggle('on', p === 'on'); b.classList.toggle('off', p === 'off'); b.textContent = t(p === 'on' ? 'trxOn' : p === 'off' ? 'trxOff' : 'trxWait');
-  b.disabled = p === 'wait' || !isCtl(); b.title = isCtl() ? t(p === 'on' ? 'trxDo0' : 'trxDo1') : t('trxCtl');
-  b.onclick = () => { const on = S.radio.power !== 'on'; if (on || confirm(t('trxAsk', { n: $('#radioName').textContent }))) wsSend({ t: 'radio', cmd: 'trx', on }); };
+  b.disabled = p === 'wait'; b.classList.toggle('noctl', p !== 'wait' && !isCtl()); b.title = isCtl() ? t(p === 'on' ? 'trxDo0' : 'trxDo1') : t('trxCtl');
+  b.onclick = () => { if (!isCtl()) return toast(t('trxCtl') + ' · ' + (S.st.controller ? t('controlBy', { u: S.st.controller }) : t('noControl')), 'warn'); const on = S.radio.power !== 'on'; if (on || confirm(t('trxAsk', { n: $('#radioName').textContent }))) wsSend({ t: 'radio', cmd: 'trx', on }); };
 }
 
 // VFO B / Slice B und die Tasten Split, A ⇄ B
