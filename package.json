@@ -1,0 +1,18 @@
+{
+  "name": "ml-remote-linux",
+  "version": "1.0.0",
+  "description": "ML-Remote Linux – Fernbedienung für Amateurfunkstationen im Browser (Raspberry Pi OS, 64 Bit)",
+  "main": "src/main.js",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "author": "DD2ML",
+  "scripts": {
+    "start": "node src/main.js"
+  },
+  "dependencies": {
+    "audify": "^1.10.1",
+    "selfsigned": "^5.5.0",
+    "serialport": "^13.0.0",
+    "ws": "^8.23.4"
+  }
+}

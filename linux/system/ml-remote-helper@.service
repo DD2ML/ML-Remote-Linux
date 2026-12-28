@@ -1,0 +1,8 @@
+[Unit]
+Description=ML-Remote Linux, Hilfsdienst (Update und ZeroTier)
+
+[Service]
+ExecStart=/usr/local/lib/ml-remote/helper
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal

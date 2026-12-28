@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0d1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>ML-Remote</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<!-- Anmeldung / Ersteinrichtung -->
+<div id="auth" class="auth hidden">
+  <form id="loginForm" class="card authcard">
+    <div class="brand big">ML<span>-Remote</span></div>
+    <div id="authStation" class="muted"></div>
+    <h2 id="authTitle" data-i18n="login">Anmelden</h2>
+    <p id="authText" class="muted"></p>
+    <label><span data-i18n="user">Benutzername</span><input id="lName" autocomplete="username" required></label>
+    <label id="lCallRow" class="hidden"><span data-i18n="callsign">Rufzeichen</span><input id="lCall" autocapitalize="characters"></label>
+    <label><span data-i18n="password">Passwort</span><input id="lPw" type="password" autocomplete="current-password" required></label>
+    <div id="authErr" class="err"></div>
+    <button class="btn primary" id="authBtn" data-i18n="login">Anmelden</button>
+    <button type="button" class="btn ghost small langBtn"></button>
+  </form>
+</div>
+
+<div id="app" class="hidden">
+  <header class="top">
+    <div class="brand">ML<span>-Remote</span> <b id="stCall"></b></div>
+    <select id="profSel" class="profsel hidden" data-i18n-title="pfSwitch" aria-label="Profil"></select>
+    <div class="radiopick">
+      <button id="radioBtn" class="btn small radiobtn" aria-haspopup="listbox"><i class="dot"></i><b id="radioName">Radio</b><span id="radioSub" class="muted"></span><span class="caret">▾</span></button>
+      <div id="radioPop" class="radiopop card hidden" role="listbox"></div>
+    </div>
+    <div class="ctl">
+      <span id="ctlText" class="muted small"></span>
+      <button id="ctlBtn" class="btn small"></button>
+    </div>
+    <button id="txBadge" class="pill txbadge"></button>
+    <button id="listenBtn" class="btn small primary"><span data-i18n="listen">Hören</span></button>
+    <span id="delay" class="muted small mono"></span>
+    <button id="layoutBtn" class="btn ghost small" title="Ansicht anpassen">▦ <span data-i18n="layout">Ansicht</span></button>
+    <nav class="nav">
+      <a href="/" data-view="main" data-i18n="main">Station</a>
+      <a href="/desk" data-view="desk" data-i18n="desk">Op Desk</a>
+      <a href="/profile" data-view="profile" data-i18n="myProfile">Mein Profil</a>
+      <a href="/admin" data-view="admin" id="navAdmin" data-i18n="admin">Admin</a>
+    </nav>
+    <button class="btn ghost small langBtn"></button>
+    <button id="logoutBtn" class="btn ghost small" data-i18n="logout">Abmelden</button>
+  </header>
+
+  <div id="banner" class="banner hidden"></div>
+  <div id="toasts" class="toasts"></div>
+
+  <main id="viewMain" class="view">
+    <div id="editBar" class="editbar card hidden">
+      <b data-i18n="layoutEdit">Ansicht anpassen</b>
+      <label class="small"><span data-i18n="preset">Vorlage</span> <select id="presetSel"></select></label>
+      <label class="small"><span data-i18n="fontSize">Schrift</span> <input type="range" id="fontSl" min="90" max="150" step="5"> <span id="fontVal" class="mono"></span></label>
+      <span class="muted small" id="layoutDev"></span>
+      <span class="grow"></span>
+      <button class="btn small ghost" id="layoutReset" data-i18n="reset">Zurücksetzen</button>
+      <button class="btn small primary" id="layoutDone" data-i18n="done">Fertig</button>
+    </div>
+    <div id="blocks" class="blocks">
+
+    <section class="blk card topstrip" id="b-top" data-blk="top">
+      <div class="slicetabs" id="sliceTabs"></div>
+      <div class="toprow">
+        <div class="vfos">
+          <div class="freqbox">
+            <span class="lbl2" id="vfoLbl">VFO A</span>
+            <div id="freq" class="freq mono" title="Klick: Frequenz eingeben · Mausrad/Wischen: abstimmen">--.---.---</div>
+          </div>
+          <div class="vbtn">
+            <button class="btn" id="splitBtn">Split</button>
+            <button class="btn" id="swapBtn">A ⇄ B</button>
+          </div>
+          <div class="freqbox b" id="boxB">
+            <span class="lbl2" id="vfoLblB">VFO B</span>
+            <div id="freqB" class="freq mono" title="Klick: Frequenz eingeben · Mausrad/Wischen: abstimmen">–</div>
+          </div>
+        </div>
+        <div class="selrow">
+          <label class="sl"><span class="lbl2" data-i18n="mode">Mode</span><select id="modeSel" class="bigsel acc"></select></label>
+          <label class="sl"><span class="lbl2" data-i18n="filter">Filter</span><select id="filterSel" class="bigsel"></select></label>
+          <label class="sl"><span class="lbl2" data-i18n="step">Schritt</span><select id="stepSel" class="bigsel thin"></select></label>
+        </div>
+        <label class="pwrbox"><span class="lbl2">PWR</span><span class="pwrrow"><input type="range" id="pwrSl" min="0" max="100"><span id="pwrVal" class="mono pwrval"></span></span></label>
+        <div class="leds">
+          <span class="lbl2" id="ledL1">S</span><div class="led"><i id="led1"></i></div><span class="mono" id="ledV1"></span>
+          <span class="lbl2">SWR</span><div class="led"><i id="led2"></i></div><span class="mono" id="ledV2"></span>
+          <span class="lbl2">ALC</span><div class="led"><i id="led3"></i></div><span class="mono" id="ledV3"></span>
+        </div>
+      </div>
+      <div id="radeBar" class="radebar hidden"><b>RADE V2</b><span id="rdSync" class="chip"></span><span id="rdSnr" class="mono"></span><span id="rdOff" class="mono"></span><span id="rdHint" class="rdhint"></span><b id="rdCall" class="mono"></b><span class="grow"></span><label class="small rdrep"><input type="checkbox" id="rdRep"> <span id="rdRepL"></span></label><span id="rdRepS" class="small"></span><label class="small"><span id="rdQlbl"></span> <select id="rdQuiet"><option value="0"></option><option value="1"></option></select></label></div>
+    </section>
+
+    <section class="blk card amprow noamp" id="b-amp" data-blk="amp">
+      <b class="amptitle" id="ampModel">PGXL</b>
+      <button class="btn" id="ampOp">OPERATE</button>
+      <button class="btn" id="ampSb">STANDBY</button>
+      <button class="btn hidden" id="ampRst">RESET</button>
+      <button class="btn hidden" id="ampPa"></button>
+      <span class="chip mono" id="ampState">–</span>
+      <span class="ledw"><span class="lbl2">PWR</span><span class="led w180"><i id="ampLedP"></i></span><span class="mono" id="ampP">0 W</span></span>
+      <span class="ledw" id="ampSwr"><span class="lbl2">SWR</span><span class="led w110"><i id="ampLedS"></i></span><span class="mono" id="ampS">1.00</span></span>
+      <span class="mono small muted" id="ampInfo"></span>
+    </section>
+
+    <section class="blk spectrum card" id="b-spec" data-blk="spec">
+      <div class="spechead">
+        <span id="specInfo" class="muted small mono"></span>
+        <span class="grow"></span>
+        <span id="stInfo" class="stinfo"></span>
+        <span id="wfCtl" class="wfctl hidden">
+          <label class="wfopt" title="Schwarzwert folgt dem Rauschteppich"><input type="checkbox" id="wfAuto"><span>Auto</span></label>
+          <label class="wfopt" title="Schwarzwert: Abstand zum Rauschteppich in dB"><span data-i18n="wfBlack">Schwarz</span><input type="range" id="wfFloor" min="-15" max="25" step="1"></label>
+          <label class="wfopt" title="Kontrast: dB-Bereich vom Schwarz bis Rot"><span data-i18n="wfContrast">Kontrast</span><input type="range" id="wfRange" min="10" max="80" step="1"></label>
+          <label class="wfopt" title="Wasserfall-Geschwindigkeit"><span data-i18n="wfTempo">Tempo</span><select id="wfTempo"><option value="200">langsam</option><option value="100">normal</option><option value="50">schnell</option></select></label>
+          <label class="wfopt" title="Spektrum-Mittelung"><span data-i18n="specAvg">Mittelung</span><select id="specAvg"><option value="0">aus</option><option value="1">leicht</option><option value="2">stark</option></select></label>
+          <span id="scopeErr" class="small muted hidden"></span>
+          <span id="sdrCtl" class="hidden"><label title="SDR-Stick: Tuner-Verstärkung"><span>SDR</span><select id="sdrGain"></select></label>
+          <span id="sdrDs" class="small muted"></span></span>
+        </span>
+        <button class="btn tiny" id="wfBtn" title="Wasserfall-Pegel">Pegel</button>
+        <button class="btn tiny" id="zoomOut" data-i18n="zoomOut">Zoom −</button>
+        <button class="btn tiny" id="zoomIn" data-i18n="zoomIn">Zoom +</button>
+      </div>
+      <div id="noRadio" class="noradio hidden"><div><b data-i18n="noRadioT">Noch kein Radio eingerichtet</b><p class="muted" data-i18n="noRadioP"></p><a class="btn primary adminOnly" href="/admin#devices" id="noRadioBtn" data-i18n="addRadio">+ Radio hinzufügen</a></div></div>
+      <div class="specarea" id="specArea">
+        <canvas id="pan"></canvas>
+        <canvas id="wf"></canvas>
+      </div>
+      <div class="bands" id="bands" data-i18n-title="bandWhole"></div>
+      <div class="hresize" id="specResize" title="Höhe ziehen"></div>
+    </section>
+
+    <section class="blk card ftxblk" id="b-ftx" data-blk="ftx">
+      <div id="ftxHead"></div>
+      <div class="tablewrap ftxwrap"><table class="tbl" id="ftxTbl"><thead><tr><th>dB</th><th>DT</th><th>Hz</th><th data-i18n="message">Nachricht</th><th data-i18n="country">Land</th></tr></thead><tbody></tbody></table></div>
+      <div id="ftxFoot"></div>
+      <div id="rttyBox" class="hidden">
+        <div class="row wrap ftxtop" id="rtTop"></div>
+        <div class="rttune">
+          <canvas id="rtSpec" width="380" height="64"></canvas>
+          <label class="rtsq"><span class="small" data-i18n="rtSq"></span><span class="rtbar"><i id="rtFill"></i><input type="range" id="rtSq" min="0" max="30" step="0.5"></span></label><span class="mono small" id="rtDb"></span>
+          <label class="small"><input type="checkbox" id="rtInv"> <span data-i18n="rtInv"></span></label>
+          <span class="rtrun" id="rtRun"><button type="button" class="btn tiny" data-v="1">CQ</button><button type="button" class="btn tiny" data-v="0">S&amp;P</button></span>
+          <button type="button" class="btn tiny ghost" id="rtClear" data-i18n="rtClear"></button>
+        </div>
+        <div class="rtmain"><div id="rtText" class="mono"></div><div class="rtgrab"><b class="small" data-i18n="rtGrab"></b><div id="rtGrab"></div></div></div>
+        <div class="macros" id="rtMacros"></div>
+        <div class="row"><input id="rtIn" class="grow mono" data-i18n-ph="rtText" autocapitalize="characters" spellcheck="false" maxlength="200"><button type="button" class="btn" id="rtSend" data-i18n="send"></button><button type="button" class="btn" id="rtHalt" data-i18n="rtHalt"></button></div>
+        <div class="row wrap small"><label class="lvl" id="rtLvlBox"><span data-i18n="rtLvl"></span> <input type="range" id="rtLvl" min="5" max="100"> <span id="rtLvlV"></span></label><span class="grow"></span><button type="button" class="btn ghost small" id="rtMacEdit" data-i18n="editMacros"></button></div>
+      </div>
+    </section>
+    <div class="vresize" id="splitResize" title="Breite ziehen"></div>
+
+    <section class="blk right" id="b-ctl" data-blk="ctl">
+      <div class="tabs" id="tabs">
+        <button data-tab="radio" data-i18n="radio">Radio</button>
+        <button data-tab="txp" data-i18n="tx">Senden</button>
+        <button data-tab="flex" id="tabFlex" class="hidden">Flex</button>
+        <button data-tab="spots" data-i18n="spots">Spots</button>
+        <button data-tab="logp" data-i18n="log">Log</button>
+        <button data-tab="chat" data-i18n="chat">Chat</button>
+      </div>
+      <section class="panel card" id="p-radio">
+        <h3 data-i18n="dsp">Störunterdrückung</h3>
+        <div class="btnrow" id="dspBtns"></div>
+        <div class="row" id="agcRow"><span class="lbl" data-i18n="agc">AGC</span><div class="btnrow" id="agcBtns"></div></div>
+        <div class="row" id="ritRow"><span class="lbl" data-i18n="rit">RIT</span><button class="btn small tog" id="ritBtn">RIT</button><input type="range" id="ritSl" min="-2000" max="2000" step="10"><span id="ritVal" class="mono small"></span></div>
+        <div class="row"><span class="lbl" data-i18n="vol">Lautstärke</span><input type="range" id="volSl" min="0" max="150" value="80"><span class="muted small">Browser</span></div>
+        <div class="row" id="afRow"><span class="lbl">AF</span><input type="range" id="afSl" min="0" max="100"><span class="muted small">Radio</span></div>
+        <div class="row" id="rfRow"><span class="lbl" data-i18n="rfgain">RF-Gain</span><input type="range" id="rfSl" min="-10" max="30" step="10"><span id="rfVal" class="mono small"></span></div>
+        <div id="sliceCtl" class="row"><span class="lbl" data-i18n="slices">Slices</span><button class="btn small" id="addSlice" data-i18n="addSlice">Slice +</button><button class="btn small" id="txSliceBtn" data-i18n="txHere">TX hier</button></div>
+      </section>
+      <section class="panel card hidden" id="p-flex"></section>
+      <section class="panel card" id="p-txp">
+        <div class="pttwrap">
+          <button id="pttBtn" class="ptt" data-i18n="ptt">PTT</button>
+          <div class="pttside">
+            <div class="row"><button id="tuneBtn" class="btn hidden">TUNE</button><button id="stopTx" class="btn danger grow" data-i18n="stopTx">STOP TX</button></div>
+            <div class="row small microw"><span data-i18n="micGain">Mikrofon</span><input type="range" id="micSl" min="-20" max="40" step="1" value="0"><label data-i18n-title="micAutoHint"><input type="checkbox" id="micAuto"> Auto</label></div>
+            <div class="row small microw" data-i18n-title="micBoostHint"><span data-i18n="micBoost">Sprachverstärkung</span><input type="range" id="micBoost" min="0" max="20" step="1" value="10" disabled><span id="micBoostV" class="muted"></span></div>
+            <div class="micbar" data-i18n-title="micMark"><i id="micLvl"></i><b></b></div>
+            <div class="row"><button class="btn small keep" id="micTest" data-i18n="micTest">Mikrofon testen</button></div>
+            <div id="micInfo" class="micinfo"></div>
+            <div class="row"><button type="button" class="btn small pttlock keep" data-i18n-title="pttLockHint">Lock</button><button type="button" class="btn small keep" id="pttLearn" data-i18n="pttLearn"></button></div>
+            <span class="muted small" id="pttKeyHint">Leertaste = PTT</span>
+            <span class="footst small hidden" id="footSt"></span>
+            <span class="footst small hidden" id="knobSt"></span>
+          </div>
+        </div>
+        <div id="cwBox">
+          <h3><span data-i18n="cw">CW</span> <span class="grow"></span><label class="small"><span data-i18n="speed">Tempo</span> <input type="number" id="wpm" min="5" max="60" class="num"> <span data-i18n="wpm">WpM</span></label></h3>
+          <div class="macros" id="macros"></div>
+          <div class="row"><input id="cwText" data-i18n-ph="cwText" class="grow" autocapitalize="characters"><button class="btn" id="cwSend" data-i18n="send">Senden</button></div>
+          <div class="row" style="flex-wrap:wrap"><label class="small"><input type="checkbox" id="stOn"> <span data-i18n="stOn"></span></label><label class="small"><input type="number" id="stHz" min="300" max="1200" step="10" class="num"> Hz</label><label class="small row grow"><span data-i18n="stVol"></span> <input type="range" id="stVol" min="0" max="100" class="grow"></label></div>
+          <button class="btn ghost small" id="editMacros" data-i18n="editMacros">Makros bearbeiten</button>
+          <div class="muted small">F1–F12 · Esc = Stopp · {MYCALL} {CALL} {RST} {NR}</div>
+        </div>
+        <div id="voiceBox" class="hidden">
+          <h3><span data-i18n="vmTitle"></span> <span class="grow"></span><span id="vmState" class="small muted"></span></h3>
+          <div class="macros" id="vmacros"></div>
+          <button class="btn ghost small" id="editVoice" data-i18n="vmEdit"></button>
+          <div class="muted small" data-i18n="vmHint"></div>
+        </div>
+        <div id="noCw" class="muted small hidden" data-i18n="noCw"></div>
+      </section>
+      <section class="panel card" id="p-spots">
+        <div class="row">
+          <select id="contSel"><option value="" data-i18n="allCont">Alle Kontinente</option><option>EU</option><option>NA</option><option>SA</option><option>AF</option><option>AS</option><option>OC</option></select>
+          <label class="small"><input type="checkbox" id="bandOnly"> <span data-i18n="thisBand">Nur aktuelles Band</span></label>
+        </div>
+        <div id="clusterInfo" class="muted small"></div>
+        <div class="legend small"><span class="newc" data-i18n="lgNewC"></span><span class="newb" data-i18n="lgNewB"></span><span class="wkd" data-i18n="lgWkd"></span></div>
+        <div class="tablewrap"><table class="tbl" id="spotTbl"><thead><tr><th data-i18n="time">Zeit</th><th>kHz</th><th data-i18n="call">Rufzeichen</th><th data-i18n="country">Land</th><th>km</th><th>°</th></tr></thead><tbody></tbody></table></div>
+      </section>
+      <section class="panel card" id="p-logp">
+        <form id="logForm" class="logform" autocomplete="off">
+          <label class="wide"><span data-i18n="call">Rufzeichen</span><input id="qCall" autocapitalize="characters" spellcheck="false"></label>
+          <div id="qInfo" class="qinfo wide"></div>
+          <label><span data-i18n="rstS">RST ges.</span><input id="qRstS"></label>
+          <label><span data-i18n="rstR">RST empf.</span><input id="qRstR"></label>
+          <label class="ct hidden"><span data-i18n="stx">Gesendet</span><input id="qStx"></label>
+          <label class="ct hidden"><span data-i18n="srx">Empfangen</span><input id="qSrx"></label>
+          <label><span data-i18n="mode">Modus</span><select id="qMode"><option>SSB</option><option>CW</option><option>AM</option><option>FM</option><option>RTTY</option><option>FT8</option><option>FT4</option><option>PSK31</option><option>FREEDV</option></select></label>
+          <label><span data-i18n="name">Name</span><input id="qName"></label>
+          <label><span data-i18n="qth">QTH</span><input id="qQth"></label>
+          <label><span data-i18n="grid">Locator</span><input id="qGrid" autocapitalize="characters"></label>
+          <label class="wide"><span data-i18n="comment">Bemerkung</span><input id="qComment"></label>
+          <div class="row wide" style="flex-wrap:wrap"><button class="btn primary" data-i18n="logQso">Loggen</button><button type="button" class="btn ghost" id="qClear" data-i18n="clear">Leeren</button><label class="small"><input type="checkbox" id="contestMode"> <span data-i18n="contest">Contest</span></label><label class="small" data-i18n-title="esmTip"><input type="checkbox" id="esm"> ESM</label><span class="grow"></span><span id="qFreq" class="mono small muted"></span></div>
+        </form>
+        <div class="row"><b id="logCount"></b><span class="grow"></span><a class="btn small ghost" href="/api/adif" data-i18n="exportAdif">ADIF-Export</a><label class="btn small ghost"><span data-i18n="importAdif">ADIF-Import</span><input type="file" id="adifIn" accept=".adi,.adif" hidden></label></div>
+        <div class="tablewrap"><table class="tbl" id="logTbl"><thead><tr><th>UTC</th><th>Band</th><th data-i18n="mode">Modus</th><th data-i18n="call">Rufzeichen</th><th>RST</th><th data-i18n="country">Land</th><th title="Wavelog">WL</th><th></th></tr></thead><tbody></tbody></table></div>
+      </section>
+      <section class="panel card" id="p-chat">
+        <h3 data-i18n="online">Online</h3>
+        <ul id="userList" class="userlist"></ul>
+        <h3 data-i18n="chat">Chat</h3>
+        <div id="chatLog" class="chatlog"></div>
+        <form id="chatForm" class="row"><input id="chatIn" class="grow" data-i18n-ph="chatPh" maxlength="500"><button class="btn" data-i18n="send">Senden</button></form>
+      </section>
+    </section>
+
+    <section class="blk card rotbar" id="b-rot" data-blk="rot">
+      <b data-i18n="rotors">Rotoren</b>
+      <div id="rotBtns" class="rotbtns"></div>
+      <div id="stackBox" class="stackbox"></div>
+      <span class="grow"></span>
+      <span class="muted small" id="rotHint" data-i18n="rotHint">Klick auf einen Rotor öffnet die Drehsteuerung</span>
+    </section>
+
+    </div>
+      <dialog id="rotDlg" class="card rotdlg"><div class="row"><b id="rotDlgT" class="grow"></b><button class="btn small ghost" id="rotDlgX" data-i18n="close">Schließen</button></div>
+        <div id="rotorNone" class="muted hidden" data-i18n="noRotor"></div>
+        <div id="rotorBox">
+          <select id="rotorSel" class="hidden"></select>
+          <div class="btnrow antsel" id="antSel"></div>
+          <svg id="compass" viewBox="-110 -110 220 220"></svg>
+          <div class="row center"><span class="mono big" id="azVal">---°</span><span class="muted small" id="azTarget"></span></div>
+          <div class="small center rotinfo" id="rotInfo"></div>
+          <div class="btnrow" id="rotPresets"></div>
+          <div class="row"><input type="number" id="azIn" min="0" max="359" class="num"><button class="btn" id="azGo" data-i18n="turn">Drehen</button><button class="btn danger" id="azStop" data-i18n="stop">Stopp</button></div>
+          <div class="row"><button class="btn small" id="azSpot" data-i18n="toSpot">Zum Spot</button><button class="btn small" id="azLp" data-i18n="longPath">Long Path</button><span id="azSpotInfo" class="muted small"></span></div>
+        </div>
+      </dialog>
+  </main>
+
+  <main id="viewAdmin" class="view hidden">
+    <nav class="atabs" id="aTabs">
+      <button data-a="devices" data-i18n="aDevices">Geräte</button>
+      <button data-a="station" data-i18n="aStation">Station &amp; Senden</button>
+      <button data-a="cluster" data-i18n="aCluster">DX-Cluster</button>
+      <button data-a="wavelog">Wavelog</button>
+      <button data-a="network" data-i18n="aNetwork">Netzwerk</button>
+      <button data-a="users" data-i18n="users">Benutzer</button>
+      <button data-a="backup" data-i18n="aBackup">Sicherung</button>
+      <button data-a="update" data-i18n="aUpdate">Update</button>
+      <button data-a="logs" data-i18n="aLogs">Protokolle</button>
+    </nav>
+
+    <!-- Geräte -->
+    <section class="apane" id="a-devices">
+      <h2 data-i18n="usbT">Angesteckte USB-Geräte</h2>
+      <p class="muted small" data-i18n="usbHint"></p>
+      <div class="devgrid" id="usbCards"></div>
+      <h2 data-i18n="radios">Radios</h2>
+      <p class="muted small" data-i18n="radiosHint"></p>
+      <div class="devgrid" id="radioCards"></div>
+      <h2 data-i18n="rotors">Rotoren</h2>
+      <div class="devgrid" id="rotorCards"></div>
+      <h2 data-i18n="agDevs">Antennenumschaltung (Antenna Genius)</h2>
+      <p class="muted small" data-i18n="agHint"></p>
+      <div class="devgrid" id="agCards"></div>
+      <h2 data-i18n="ilkT">Interlock Optibeam</h2>
+      <p class="muted small" data-i18n="ilkHint"></p>
+      <div id="ilkBox"></div>
+    </section>
+
+    <!-- Station & Senden -->
+    <section class="apane" id="a-station">
+      <form id="stForm" class="card form">
+        <h3 data-i18n="aStation">Station</h3>
+        <div class="fgrid">
+          <label><span data-i18n="callsign">Rufzeichen</span><input name="callsign" required autocapitalize="characters"></label>
+          <label><span data-i18n="grid">Locator</span><input name="locator" required autocapitalize="characters" pattern="[A-Ra-r]{2}[0-9]{2}([A-Xa-x]{2})?"></label>
+          <label><span data-i18n="txMax">Max. Sendedauer (s)</span><input name="maxSeconds" type="number" min="10" max="1800"></label>
+        </div>
+        <h3 data-i18n="swrT">SWR-Schutz</h3>
+        <p class="muted small" data-i18n="swrHint"></p>
+        <div class="fgrid">
+          <label class="switch"><input type="checkbox" name="swrProtect"> <span data-i18n="swrOn">Senden bei zu hohem SWR beenden</span></label>
+          <label><span data-i18n="swrMaxL">SWR-Grenze</span><input name="swrMax" type="number" min="1.2" max="10" step="0.1"></label>
+          <label><span data-i18n="swrSecL">länger als (s)</span><input name="swrSeconds" type="number" min="0.5" max="30" step="0.5"></label>
+        </div>
+        <h3 data-i18n="ntpT">Zeitabgleich (FT8/FT4)</h3>
+        <p class="muted small" data-i18n="ntpHint"></p>
+        <div class="fgrid">
+          <label class="switch"><input type="checkbox" name="ntp"> <span data-i18n="ntpOn">NTP-Server verwenden</span></label>
+          <label><span data-i18n="ntpServers">NTP-Server (mit Komma getrennt)</span><input name="ntpServers" placeholder="ptbtime1.ptb.de, pool.ntp.org"></label>
+        </div>
+        <p class="small" id="ntpState"></p>
+        <h3 data-i18n="txBandsT">Freigegebene Sendebereiche</h3>
+        <p class="muted small" data-i18n="txBandsHint"></p>
+        <div id="bandRows" class="bandrows"></div>
+        <div class="row wrap"><button type="button" class="btn small" id="bandAdd" data-i18n="bandAdd">+ Bereich</button><button type="button" class="btn small ghost" id="bandReset" data-i18n="bandReset">IARU Region 1 Standard</button></div>
+        <div class="row"><button class="btn primary" data-i18n="save">Speichern</button></div>
+      </form>
+    </section>
+
+    <!-- Cluster -->
+    <section class="apane" id="a-cluster">
+      <form id="clForm" class="card form">
+        <label class="switch"><input type="checkbox" name="enabled"> <span data-i18n="clEnabled">DX-Cluster verwenden</span></label>
+        <div class="fgrid">
+          <label><span data-i18n="clServer">Server</span><select name="preset" id="clPreset"></select></label>
+          <label><span>Host</span><input name="host"></label>
+          <label><span>Port</span><input name="port" type="number" min="1" max="65535"></label>
+          <label><span data-i18n="clLogin">Login (leer = Stationsrufzeichen)</span><input name="login" autocapitalize="characters"></label>
+        </div>
+        <div class="row"><button class="btn primary" data-i18n="save">Speichern</button><span id="clStatus" class="small muted"></span></div>
+      </form>
+    </section>
+
+    <!-- Wavelog -->
+    <section class="apane" id="a-wavelog">
+      <div class="card">
+        <p data-i18n="wlAdminInfo"></p>
+        <div class="tablewrap"><table class="tbl" id="aWlUsers"><thead><tr><th data-i18n="user">Benutzer</th><th data-i18n="callsign">Rufzeichen</th><th>Wavelog</th></tr></thead><tbody></tbody></table></div>
+        <div id="aWlPending" class="small muted"></div>
+      </div>
+    </section>
+
+    <!-- Netzwerk -->
+    <section class="apane" id="a-network">
+      <div class="card" id="ztCard">
+        <h3 data-i18n="ztT"></h3>
+        <p class="muted small" data-i18n="ztHint"></p>
+        <form id="ztForm" class="row wrap hidden"><input id="ztId" class="mono" data-i18n-ph="ztId" maxlength="20" size="20" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="btn primary" id="ztGo" data-i18n="ztGo"></button></form>
+        <div id="ztInfo" class="hidden"><dl class="ztl" id="ztList"></dl><button type="button" class="btn" id="ztOff" data-i18n="ztOff"></button></div>
+        <p class="small" id="ztMsg"></p>
+      </div>
+      <form id="netForm" class="card form">
+        <div class="fgrid">
+          <label><span data-i18n="httpPort">HTTP-Port</span><input name="httpPort" type="number" min="1" max="65535" required></label>
+          <label class="switch"><input type="checkbox" name="httpsEnabled"> <span data-i18n="httpsOn">HTTPS aktivieren (nötig für Mikrofon)</span></label>
+          <label><span data-i18n="httpsPort">HTTPS-Port</span><input name="httpsPort" type="number" min="1" max="65535"></label>
+          <label class="wide"><span data-i18n="certFile">Zertifikat-Datei (leer = selbst erzeugt)</span><input name="certFile" placeholder="/etc/ssl/remote.crt"></label>
+          <label class="wide"><span data-i18n="keyFile">Schlüssel-Datei</span><input name="keyFile"></label>
+          <label class="wide"><span data-i18n="trustProxy">Vertraute Reverse-Proxys (IP, mehrere mit Komma)</span><input name="trustProxy" placeholder="192.168.1.20"></label>
+        </div>
+        <p class="muted small" data-i18n="netHint"></p>
+        <div class="row wrap"><button class="btn primary" data-i18n="save">Speichern</button><button type="button" class="btn hidden" id="restartBtn" data-i18n="restartNow">Jetzt neu starten</button><span id="netMsg" class="small"></span></div>
+      </form>
+    </section>
+
+    <!-- Benutzer -->
+    <section class="apane" id="a-users">
+      <div class="card">
+        <div class="tablewrap"><table class="tbl" id="aUsers"><thead><tr><th data-i18n="user">Benutzer</th><th data-i18n="callsign">Rufzeichen</th><th data-i18n="role">Rolle</th><th data-i18n="txPerm">Senderecht</th><th></th></tr></thead><tbody></tbody></table></div>
+        <form id="aNewUser" class="row wrap">
+          <b data-i18n="newUser">Neuer Benutzer</b>
+          <input name="name" data-i18n-ph="user" required>
+          <input name="call" data-i18n-ph="callsign">
+          <select name="role"><option value="listener" data-i18n="role_listener"></option><option value="operator" data-i18n="role_operator"></option><option value="admin" data-i18n="role_admin"></option></select>
+          <label class="small"><input type="checkbox" name="tx"> <span data-i18n="txPerm"></span></label>
+          <input name="password" type="password" data-i18n-ph="password" required minlength="8" autocomplete="new-password">
+          <button class="btn primary" data-i18n="create">Anlegen</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Sicherung -->
+    <section class="apane" id="a-backup">
+      <div class="card">
+        <h3 data-i18n="bkT">Sicherung</h3>
+        <p class="muted small" data-i18n="bkHint"></p>
+        <div class="row wrap"><button type="button" class="btn primary" id="bkSave" data-i18n="bkSave"></button><label class="btn"><span data-i18n="bkLoad"></span><input type="file" id="bkLoad" accept=".json,application/json" hidden></label></div>
+        <p class="small" id="bkMsg"></p>
+      </div>
+    </section>
+
+    <!-- Update -->
+    <section class="apane" id="a-update">
+      <div class="card">
+        <h3 data-i18n="upT">Update</h3>
+        <p class="small" id="upNow"></p>
+        <div class="row wrap"><button type="button" class="btn primary" id="upSearch" data-i18n="upSearch"></button><button type="button" class="btn primary hidden" id="upGo" data-i18n="upGo"></button></div>
+        <progress id="upOnBar" class="upbar hidden" max="100" value="0"></progress>
+        <p class="small" id="upOnMsg"></p>
+        <pre class="upnotes small hidden" id="upNotes"></pre>
+      </div>
+      <div class="card" id="upFileCard">
+        <h3 data-i18n="upUpl"></h3>
+        <p class="muted small" data-i18n="upHint"></p>
+        <div class="row wrap"><label class="btn" id="upPick"><span data-i18n="upFile"></span><input type="file" id="upFile" accept=".sh" hidden></label><button type="button" class="btn primary" id="upBtn" data-i18n="upBtn" disabled>Update</button></div>
+        <progress id="upBar" class="upbar hidden" max="100" value="0"></progress>
+        <p class="small" id="upMsg"></p>
+      </div>
+    </section>
+
+    <!-- Protokolle -->
+    <section class="apane" id="a-logs">
+      <div class="card">
+        <h3><span data-i18n="status">Status</span><span class="grow"></span><button class="btn small" id="aReload" data-i18n="reload">Aktualisieren</button></h3>
+        <div id="aStatus" class="mono small"></div>
+        <div class="row"><button class="btn" id="aTxToggle"></button></div>
+      </div>
+      <div class="card"><h3 data-i18n="txlog">Sendeprotokoll</h3><div class="tablewrap short"><table class="tbl" id="aTxlog"><tbody></tbody></table></div></div>
+      <div class="card"><h3 data-i18n="syslog">Systemprotokoll</h3><pre id="aSyslog" class="mono small syslog"></pre></div>
+    </section>
+
+    <dialog id="devDlg" class="card devdlg">
+      <form id="devForm" method="dialog">
+        <h2 id="devTitle"></h2>
+        <div id="devTypes" class="typegrid"></div>
+        <div id="devFields" class="fgrid"></div>
+        <div id="devExtra"></div>
+        <div id="devErr" class="err"></div>
+        <div class="row"><span class="grow"></span><button type="button" class="btn ghost" id="devCancel" data-i18n="cancel">Abbrechen</button><button class="btn primary" id="devSave" data-i18n="save">Speichern</button></div>
+      </form>
+    </dialog>
+  </main>
+
+  <main id="viewProfile" class="view hidden">
+    <h2 data-i18n="myProfile">Mein Profil</h2>
+    <div class="card form" id="pfCard">
+      <h3 data-i18n="pfTitle"></h3>
+      <p class="muted small" data-i18n="pfHint"></p>
+      <div id="pfList" class="pflist"></div>
+      <div class="row wrap"><button type="button" class="btn small" id="pfNew" data-i18n="pfNew"></button></div>
+    </div>
+    <form id="pwlForm" class="card form">
+      <h3>Wavelog <span id="pwlProf"></span></h3>
+      <p class="muted small" data-i18n="pwlHint"></p>
+      <label class="switch"><input type="checkbox" id="pwlEnabled"> <span data-i18n="pwlEnabled"></span></label>
+      <div class="fgrid">
+        <label class="wide"><span>URL</span><input id="pwlUrl" placeholder="https://log.example.org"></label>
+        <label class="wide"><span data-i18n="wlKey"></span><input id="pwlKey" autocomplete="off" spellcheck="false"></label>
+        <label class="wide"><span data-i18n="wlStation"></span><select id="pwlStation"><option value="">–</option></select></label>
+      </div>
+      <label class="small"><input type="checkbox" id="pwlOnlyStation"> <span data-i18n="wlOnlyStation"></span></label>
+      <div class="row wrap"><button type="button" class="btn" id="pwlTest" data-i18n="wlTest"></button><button class="btn primary" data-i18n="save"></button><button type="button" class="btn ghost" id="pwlSync" data-i18n="wlSyncNow"></button><button type="button" class="btn ghost" id="pwlRetry" data-i18n="wlRetry"></button><button type="button" class="btn ghost" id="pwlRemove" data-i18n="pwlRemove"></button></div>
+      <div id="pwlMsg" class="small"></div>
+    </form>
+    <div class="card form">
+      <h3 data-i18n="kbTitle"></h3>
+      <p class="muted small" data-i18n="kbHint"></p>
+      <div id="knobBox"></div>
+    </div>
+    <div class="card">
+      <h3 data-i18n="changePw">Passwort ändern</h3>
+      <form id="pwForm" class="row"><input type="password" id="newPw" minlength="8" required autocomplete="new-password" data-i18n-ph="pwMin"><button class="btn" data-i18n="save">Speichern</button></form>
+    </div>
+  </main>
+
+  <button id="pttFab" class="ptt fab" data-i18n="ptt">PTT</button>
+  <button type="button" class="btn small pttlock fablock">Lock</button>
+
+  <dialog id="pttDlg" class="card pttdlg">
+    <h3 data-i18n="pttLearn"></h3>
+    <div id="pttDlgKey" class="pttkey wait"></div>
+    <div id="pttDlgHint" class="ptthint" aria-live="polite"></div>
+    <div id="footSec" class="footsec">
+      <label class="switch"><input type="checkbox" id="footUse"><span data-i18n="footUse"></span></label>
+      <div id="footBox" class="hidden">
+        <div id="footDlgSt" class="ptthint" aria-live="polite"></div>
+        <button type="button" class="btn small" id="footPort" data-i18n="footPort"></button>
+        <div class="muted small" data-i18n="footHelp"></div>
+      </div>
+    </div>
+    <div class="row wrap"><button type="button" class="btn ghost small" id="pttDlgReset" data-i18n="pttReset"></button><span class="grow"></span><button type="button" class="btn ghost" id="pttDlgCancel" data-i18n="pttCancel"></button><button type="button" class="btn primary" id="pttDlgOk" data-i18n="pttApply"></button></div>
+  </dialog>
+
+  <dialog id="pfDlg" class="card">
+    <form id="pfForm" class="form">
+      <h3 id="pfDlgT"></h3>
+      <div class="fgrid">
+        <label><span data-i18n="pfName"></span><input name="name" maxlength="30" autocomplete="off"></label>
+        <label><span data-i18n="callsign"></span><input name="call" maxlength="15" autocomplete="off" spellcheck="false" style="text-transform:uppercase"></label>
+        <label><span data-i18n="pfLoc"></span><input name="locator" maxlength="8" autocomplete="off" spellcheck="false" style="text-transform:uppercase"></label>
+        <label><span data-i18n="pfOp"></span><input name="operator" maxlength="15" autocomplete="off" spellcheck="false" style="text-transform:uppercase"></label>
+      </div>
+      <p class="muted small" data-i18n="pfDlgHint"></p>
+      <div id="pfErr" class="err"></div>
+      <div class="row"><span class="grow"></span><button type="button" class="btn ghost" id="pfCancel" data-i18n="cancel"></button><button class="btn primary" data-i18n="save"></button></div>
+    </form>
+  </dialog>
+  <dialog id="voiceDlg" class="card">
+    <h3 data-i18n="vmTitle"></h3>
+    <p class="muted small" data-i18n="vmHelp"></p>
+    <div id="voiceEdit" class="voiceedit"></div>
+    <div class="row"><span class="small" data-i18n="micGain"></span><div class="micbar grow" data-i18n-title="micMark"><i id="vmLvl"></i><b></b></div></div>
+    <div class="row" style="flex-wrap:wrap"><label class="small"><input type="checkbox" id="vmLoop"> <span data-i18n="vmLoop"></span></label><label class="small"><span data-i18n="vmPause"></span> <input type="number" id="vmPause" min="1" max="60" class="num"> s</label></div>
+    <div class="row"><button class="btn primary" id="vmSave" data-i18n="save">Speichern</button><button class="btn ghost" id="vmClose" data-i18n="close">Schließen</button></div>
+  </dialog>
+  <dialog id="macroDlg" class="card">
+    <h3 data-i18n="macros">Makros</h3>
+    <div class="row"><button type="button" class="btn small" id="macCw">CW</button><button type="button" class="btn small" id="macRtty">RTTY</button></div>
+    <div id="macroEdit" class="macroedit"></div>
+    <div class="row"><button class="btn primary" id="macroSave" data-i18n="save">Speichern</button><button class="btn ghost" id="macroClose" data-i18n="close">Schließen</button></div>
+  </dialog>
+</div>
+
+<script src="/i18n.js"></script>
+<script src="/adpcm.js"></script>
+<script src="/resample.js"></script>
+<script src="/level.js"></script>
+<script src="/flex.js"></script>
+<script src="/ftx.js"></script>
+<script src="/rade.js"></script>
+<script src="/rtty.js"></script>
+<script src="/layout.js"></script>
+<script src="/knob.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+[Unit]
+Description=ML-Remote Linux
+Wants=network-online.target
+After=network-online.target sound.target
+StartLimitIntervalSec=0
+
+[Service]
+User=ml-remote
+Group=ml-remote
+SupplementaryGroups=dialout audio plugdev
+Environment=MLR_SERVICE=1 MLR_HOME=/opt/ml-remote MLR_DATA=/var/lib/ml-remote HOME=/var/lib/ml-remote
+WorkingDirectory=/var/lib/ml-remote
+ExecStart=/usr/local/lib/ml-remote/start.sh
+Restart=always
+RestartSec=2
+KillMode=mixed
+TimeoutStopSec=10
+UMask=0027
+Nice=-5
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

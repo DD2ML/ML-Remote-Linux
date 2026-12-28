@@ -1,0 +1,46 @@
+#!/bin/bash
+# ZeroTier für ML-Remote: setup | status | join ID | leave | remove
+# Dateien in $L: zerotier-net = verbundene Network-ID (+ „eigen“, wenn ML-Remote beigetreten ist), zerotier-own = von ML-Remote installiert
+L=/usr/local/lib/ml-remote; Z=/var/lib/zerotier-one; KEY=/usr/share/keyrings/ml-remote-zerotier.asc; SRC=/etc/apt/sources.list.d/ml-remote-zerotier.list
+no() { printf '{"error":"%s"}\n' "$1"; exit 0; }
+have() { command -v zerotier-cli >/dev/null && [ -x /usr/sbin/zerotier-one ]; }
+cli() { timeout 10 zerotier-cli "$@" 2>/dev/null; }
+up() { local i; systemctl is-active --quiet zerotier-one || { modprobe tun 2>/dev/null; systemctl enable -q zerotier-one; systemctl start zerotier-one; }; for i in $(seq 30); do cli -j info | grep -q '"address"' && return 0; sleep .5; done; return 1; }
+nets() { cli -j listnetworks | grep -o '"nwid": *"[0-9a-f]*"' | grep -o '[0-9a-f]\{16\}'; }
+
+setup() {   # Paket des Herstellers; vorhandenes ZeroTier bleibt, wie es ist
+  have && return 0
+  local t c; t=$(mktemp -d) || return 1; c=$(. /etc/os-release; echo "${VERSION_CODENAME:-trixie}"); [ "$c" = trixie ] || [ "${ID:-}" = ubuntu ] || c=trixie
+  install -m 644 "$L/zerotier.asc" $KEY; echo "deb [signed-by=$KEY] https://download.zerotier.com/debian/$c $c main" > $SRC
+  dpkg-query -W -f='${Package}\n' | sort > "$t/a"
+  apt-get update -qq -o Dir::Etc::sourcelist=$SRC -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 >"$t/log" 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends zerotier-one >>"$t/log" 2>&1
+  if ! have; then tail -3 "$t/log" >&2; rm -f $SRC $KEY; rm -rf "$t"; return 1; fi
+  dpkg-query -W -f='${Package}\n' | sort > "$t/b"; comm -13 "$t/a" "$t/b" >> $L/packages; sort -u -o $L/packages $L/packages; touch $L/zerotier-own; rm -rf "$t"
+  systemctl disable -q --now zerotier-one 2>/dev/null   # läuft erst, wenn ein Netz eingetragen ist
+  return 0
+}
+case "${1:-}" in
+  setup) setup;;
+  status)
+    N= O=; [ -s $L/zerotier-net ] && read -r N O < $L/zerotier-net
+    have || { printf '{"installed":false,"net":"%s"}\n' "$N"; exit 0; }
+    [ -n "$N" ] || { echo '{"installed":true,"net":""}'; exit 0; }
+    I=$(cli -j info | tr -d '\n'); W=$(cli -j listnetworks | tr -d '\n'); printf '{"installed":true,"net":"%s","info":%s,"networks":%s}\n' "$N" "${I:-null}" "${W:-null}";;
+  join)
+    [[ ${2:-} =~ ^[0-9a-f]{16}$ ]] || no "Die Network-ID hat 16 Zeichen (0-9, a-f)"
+    N= O=; [ -s $L/zerotier-net ] && read -r N O < $L/zerotier-net; [ -z "$N" ] || [ "$N" = "$2" ] || no "Bitte zuerst das bisherige Netz trennen"
+    setup || no "ZeroTier ließ sich nicht installieren. Hat der Pi Internet?"
+    up || no "ZeroTier startet nicht"
+    if nets | grep -qx "$2"; then [ -n "$N" ] || echo "$2" > $L/zerotier-net
+    else cli join "$2" | grep -q '^200' || no "ZeroTier hat den Beitritt abgelehnt"; echo "$2 eigen" > $L/zerotier-net; fi
+    echo '{"ok":true}';;
+  leave)
+    N= O=; [ -s $L/zerotier-net ] && read -r N O < $L/zerotier-net; [ -n "$N" ] || { echo '{"ok":true}'; exit 0; }
+    if have; then up; cli leave "$N" | grep -q '^200' || no "ZeroTier antwortet nicht"; fi
+    rm -f $L/zerotier-net; [ -e $L/zerotier-own ] && [ -z "$(nets)" ] && systemctl disable -q --now zerotier-one 2>/dev/null
+    echo '{"ok":true}';;
+  remove)   # bei der Deinstallation, vor dem Entfernen der Pakete
+    N= O=; [ -s $L/zerotier-net ] && read -r N O < $L/zerotier-net; [ -n "$O" ] && have && cli leave "$N" >/dev/null
+    if [ -e $L/zerotier-own ]; then systemctl disable -q --now zerotier-one 2>/dev/null; rm -f $SRC $KEY; fi; exit 0;;
+  *) echo "zerotier setup|status|join ID|leave|remove"; exit 1;;
+esac

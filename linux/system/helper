@@ -1,0 +1,14 @@
+#!/bin/bash
+# Hilfsdienst mit Root-Rechten für das Gateway (Socket /run/ml-remote/helper.sock, nur Gruppe ml-remote).
+# Nimmt genau eine Zeile an und führt nur die Befehle unten aus. Antwort: eine Zeile JSON.
+L=/usr/local/lib/ml-remote
+no() { printf '{"error":"%s"}\n' "$1"; exit 0; }
+IFS=' ' read -r -t 5 -n 100 C A REST || exit 0
+[ -z "$REST" ] || no "Unbekannter Befehl"
+case "$C" in
+  update) [ -z "$A" ] || no "Unbekannter Befehl"; mkdir -p /run/ml-remote; echo "start" > /run/ml-remote/update; systemctl start --no-block ml-remote-update.service || no "Das Update ließ sich nicht starten"; echo '{"ok":true}';;
+  zt-status) "$L/zerotier" status;;
+  zt-join) [[ $A =~ ^[0-9a-f]{16}$ ]] || no "Die Network-ID hat 16 Zeichen (0-9, a-f)"; "$L/zerotier" join "$A";;
+  zt-leave) "$L/zerotier" leave;;
+  *) no "Unbekannter Befehl";;
+esac

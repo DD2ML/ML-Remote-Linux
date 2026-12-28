@@ -1,0 +1,3 @@
+# ML-Remote Linux: Zugriff auf SDR-Stick (RTL2832U) und Scope-Baustein des FT-710 (FT4222H)
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0bda", ATTR{idProduct}=="2832|2838", MODE="0660", GROUP="plugdev"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0403", ATTR{idProduct}=="601c", MODE="0660", GROUP="plugdev"

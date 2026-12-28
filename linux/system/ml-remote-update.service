@@ -1,0 +1,7 @@
+[Unit]
+Description=ML-Remote Linux, Update von GitHub
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /usr/local/lib/ml-remote/install.sh --service
+TimeoutStartSec=45min

@@ -1,0 +1,67 @@
+#!/bin/bash
+# Bedienbefehle von ML-Remote Linux
+H=/opt/ml-remote; D=/var/lib/ml-remote; L=/usr/local/lib/ml-remote; S=ml-remote.service
+usage() { cat <<T
+ML-Remote Linux
+  ml-remote status            Zustand, Version und Adresse
+  ml-remote start|stop|restart
+  ml-remote log               Protokoll mitlesen (Ende mit Strg+C)
+  ml-remote port NUMMER       Port ändern
+  ml-remote password NAME     Passwort neu setzen (oder ersten Admin anlegen)
+  ml-remote update            neueste Version von GitHub einspielen, Einstellungen bleiben
+  ml-remote update DATEI      Version aus einer Datei einspielen
+  ml-remote remove            alles vollständig entfernen
+T
+}
+case "${1:-}" in ''|-h|--help|help) usage; exit 0;; esac
+[ "$EUID" = 0 ] || exec sudo "$0" "$@"
+cli() { ( cd / && runuser -u ml-remote -- env MLR_DATA=$D HOME=$D "$H/current/node/node" "$H/current/src/cli.js" "$@" ); }
+ports() { read -r P PS U <<<"$(cli show)"; P=${P:-8080}; }
+alive() { runuser -u ml-remote -- "$H/current/node/node" -e "fetch('http://127.0.0.1:$P/api/status',{signal:AbortSignal.timeout(3000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"; }
+waitup() { for _ in $(seq 30); do alive && return 0; sleep 1; done; return 1; }
+addr() { hostname -I | tr ' ' '\n' | grep -m1 '^[0-9.]*$'; }
+status() {
+  ports; echo "ML-Remote Linux $(cat "$H/current/VERSION") (Basis: Windows $(cat "$H/current/BASE"))"
+  if systemctl is-active --quiet $S && alive; then echo "läuft:  http://$(addr):$P"; [ "$PS" != 0 ] && echo "        https://$(addr):$PS (Mikrofon)"
+  elif systemctl is-active --quiet $S; then echo "Dienst läuft, antwortet aber nicht. Siehe: ml-remote log"; else echo "angehalten"; fi
+  [ "$U" = 1 ] || echo "Noch kein Admin: ml-remote password NAME"
+  [ -s "$H/rollback" ] && echo "Das letzte Update ($(cat "$H/rollback")) ist nicht gestartet, die vorige Version läuft."
+  return 0
+}
+case "$1" in
+  status) status;;
+  start|stop|restart) systemctl "$1" $S && { [ "$1" = stop ] && echo "angehalten" || { ports; waitup; status; }; };;
+  log) exec journalctl -u $S -n 100 -f -o cat;;
+  port)
+    N=${2:-}; [[ $N =~ ^[0-9]+$ ]] || { echo "Aufruf: ml-remote port NUMMER"; exit 1; }
+    ports; [ "$N" = "$P" ] && { echo "Port $N ist schon eingestellt."; exit 0; }
+    W=$(ss -ltnpH "sport = :$N"); [ -z "$W" ] || { echo "Port $N ist belegt: $(sed -n 's/.*users:(("\([^"]*\)".*/\1/p' <<<"$W" | head -1)"; exit 1; }
+    systemctl stop $S; cli port "$N"; R=$?; systemctl start $S; [ $R = 0 ] || exit 1; ports; waitup; status;;
+  password)
+    [ -n "${2:-}" ] || { echo "Aufruf: ml-remote password NAME"; exit 1; }
+    read -rsp "Neues Passwort (mindestens 8 Zeichen): " A; echo; read -rsp "Noch einmal: " B; echo
+    [ "$A" = "$B" ] || { echo "Die Eingaben sind verschieden, nichts geändert."; exit 1; }
+    systemctl stop $S; printf '%s' "$A" | cli password "$2"; R=$?; systemctl start $S; exit $R;;
+  update)
+    [ $# -gt 1 ] || exec bash $L/install.sh
+    F=$2; [ -f "$F" ] || { echo "Die Datei $F gibt es nicht."; exit 1; }
+    head -c 200 "$F" | sed -n 2p | grep -q '^#MLR v=' || { echo "Das ist keine Installationsdatei von ML-Remote Linux."; exit 1; }
+    exec bash "$F";;
+  remove)
+    echo "Das entfernt ML-Remote Linux vollständig: Programm, Dienst, Einstellungen, Benutzer und Logs."; [ -e $L/zerotier-own ] && echo "ZeroTier wurde mit ML-Remote installiert und wird ebenfalls entfernt."
+    read -rp "Zum Löschen JA eingeben: " A; [ "$A" = JA ] || { echo "Abgebrochen, nichts gelöscht."; exit 0; }
+    systemctl disable --now $S ml-remote-helper.socket 2>/dev/null; systemctl stop ml-remote-update.service 2>/dev/null
+    $L/zerotier remove
+    PK=$(cat $L/packages 2>/dev/null)
+    rm -f /etc/systemd/system/ml-remote.service /etc/systemd/system/ml-remote-helper.socket /etc/systemd/system/ml-remote-helper@.service /etc/systemd/system/ml-remote-update.service /etc/udev/rules.d/70-ml-remote.rules /etc/modprobe.d/ml-remote-sdr.conf
+    systemctl daemon-reload; udevadm control --reload 2>/dev/null
+    rm -rf /opt/ml-remote /var/lib/ml-remote /run/ml-remote; userdel ml-remote 2>/dev/null; getent group ml-remote >/dev/null && groupdel ml-remote
+    if [ -n "$PK" ]; then   # nur Pakete, die das Installationsskript neu geholt hat und die sonst niemand braucht
+      PK=$(for p in $PK; do dpkg-query -W -f='${db:Status-Abbrev}' "$p" 2>/dev/null | grep -q ^ii && echo "$p"; done)
+      EX=$(apt-get -s remove $PK 2>/dev/null | awk '/^Remv/{print $2}' | grep -vxF "$PK")
+      if [ -z "$PK" ]; then :; elif [ -z "$EX" ]; then apt-get -y purge $PK >/dev/null && echo "Pakete entfernt: $(echo $PK)"; else echo "Diese Pakete bleiben, weil andere Programme sie brauchen: $(echo $PK)"; fi
+    fi
+    [ -e $L/zerotier-own ] && ! command -v zerotier-one >/dev/null && rm -rf /var/lib/zerotier-one
+    rm -rf /usr/local/lib/ml-remote; rm -f /usr/local/bin/ml-remote; echo "ML-Remote Linux ist entfernt.";;
+  *) usage; exit 1;;
+esac
